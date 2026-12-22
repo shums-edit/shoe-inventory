@@ -1,0 +1,132 @@
+/* Top bar, menu and page width. */
+
+.shell {
+  min-height: 100dvh;
+}
+.top {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 16px;
+  background: var(--ink);
+  color: #fff;
+}
+.top b {
+  font: 700 21px/1.1 var(--cond);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.top .who {
+  margin-left: auto;
+  font-size: 14px;
+  color: #c5d0de;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 38vw;
+}
+.top button {
+  background: none;
+  border: 1px solid #5a6d86;
+  color: #fff;
+  border-radius: 6px;
+  padding: 7px 12px;
+  font-size: 14px;
+  white-space: nowrap;
+}
+.nav {
+  position: fixed;
+  z-index: 5;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  background: var(--card);
+  border-top: 1px solid var(--line);
+  padding-bottom: env(safe-area-inset-bottom);
+}
+.nav button {
+  flex: 1;
+  border: 0;
+  background: none;
+  padding: 8px 2px 9px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink2);
+  border-top: 3px solid transparent;
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+}
+.nav button[aria-current='page'] {
+  color: var(--ink);
+  border-top-color: var(--tag);
+}
+.nav svg {
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+main {
+  padding: 18px 14px 104px;
+  max-width: 1080px;
+  margin: 0 auto;
+}
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 6px 14px;
+  margin-bottom: 14px;
+}
+.offline {
+  background: var(--bad);
+  color: #fff;
+  text-align: center;
+  padding: 7px 12px;
+  font-size: 14px;
+}
+@media (min-width: 860px) {
+  .shell {
+    display: grid;
+    grid-template-columns: 200px 1fr;
+    grid-template-rows: auto auto 1fr;
+  }
+  .top,
+  .offline {
+    grid-column: 1/-1;
+  }
+  .nav {
+    position: static;
+    flex-direction: column;
+    border: 0;
+    border-right: 1px solid var(--line);
+    padding: 12px 0;
+    grid-row: 3;
+  }
+  .nav button {
+    flex: none;
+    display: flex;
+    gap: 12px;
+    align-items: center;
+    padding: 12px 18px;
+    font-size: 16px;
+    border-top: 0;
+    border-left: 4px solid transparent;
+  }
+  .nav button[aria-current='page'] {
+    border-left-color: var(--tag);
+    background: var(--bg);
+  }
+  main {
+    width: 100%;
+    padding: 24px 28px 60px;
+    grid-row: 3;
+    grid-column: 2;
+  }
+}

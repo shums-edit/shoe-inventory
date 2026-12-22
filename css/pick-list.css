@@ -1,0 +1,58 @@
+/* Search box with suggestions. */
+
+.combo {
+  position: relative;
+}
+.combo .list {
+  position: absolute;
+  z-index: 20;
+  left: 0;
+  right: 0;
+  top: calc(100% + 4px);
+  background: #fff;
+  border: 1px solid #9aa8b9;
+  border-radius: var(--r);
+  box-shadow: 0 10px 28px #14263d38;
+  max-height: 270px;
+  overflow: auto;
+  padding: 4px;
+}
+.opt {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  border: 0;
+  background: none;
+  text-align: left;
+  padding: 10px;
+  border-radius: 6px;
+  font-weight: 600;
+}
+.opt small {
+  color: var(--ink2);
+  font-weight: 500;
+  font-size: 14px;
+  white-space: nowrap;
+}
+.opt.on,
+.opt:hover {
+  background: var(--soft);
+}
+.opt[aria-disabled='true'] {
+  opacity: 0.45;
+  cursor: not-allowed;
+  background: none;
+  text-decoration: line-through;
+}
+.opt[aria-disabled='true'] small {
+  text-decoration: none;
+  display: inline-block;
+}
+.opt.new {
+  color: var(--go);
+}
+.none {
+  padding: 10px;
+  color: var(--ink2);
+}

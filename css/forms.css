@@ -1,0 +1,184 @@
+/* Buttons, inputs and tabs. */
+
+.btn {
+  border: 1px solid var(--line);
+  background: var(--card);
+  border-radius: var(--r);
+  padding: 10px 16px;
+  font-weight: 600;
+  min-height: 44px;
+}
+.btn:hover {
+  border-color: var(--ink2);
+}
+.btn.go {
+  background: var(--go);
+  border-color: var(--go);
+  color: #fff;
+}
+.btn.go:hover {
+  background: #08543f;
+}
+.btn.danger {
+  color: var(--bad);
+  border-color: #e3b3af;
+}
+.btn.danger.fill {
+  background: var(--bad);
+  color: #fff;
+  border-color: var(--bad);
+}
+.btn.sm {
+  padding: 6px 11px;
+  min-height: 36px;
+  font-size: 14px;
+}
+.btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.btn.wide {
+  width: 100%;
+}
+.link {
+  background: none;
+  border: 0;
+  padding: 4px 0;
+  color: #1d5fa8;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+.panel {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+  padding: 16px;
+  margin-bottom: 14px;
+}
+.panel > h2 {
+  margin-bottom: 12px;
+}
+.grid {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr));
+}
+.f {
+  display: block;
+  min-width: 0;
+}
+.f > span {
+  display: block;
+  font-size: 14px;
+  font-weight: 600;
+  margin-bottom: 4px;
+}
+.f > span i {
+  font-style: normal;
+  font-weight: 500;
+  color: var(--ink2);
+}
+input:not([type='checkbox']),
+select,
+textarea {
+  width: 100%;
+  min-width: 0;
+  border: 1px solid #9aa8b9;
+  border-radius: var(--r);
+  background: #fff;
+  padding: 10px 12px;
+  min-height: 46px;
+}
+input:disabled {
+  background: var(--soft);
+  color: var(--ink2);
+}
+input[aria-invalid='true'] {
+  border-color: var(--bad);
+  background: var(--bad-soft);
+}
+.err {
+  color: var(--bad);
+  font-size: 14px;
+  font-weight: 600;
+  margin-top: 6px;
+}
+.err:empty {
+  display: none;
+}
+.pw {
+  position: relative;
+  display: block;
+}
+.pw input {
+  padding-right: 52px;
+}
+.pw button {
+  position: absolute;
+  right: 4px;
+  top: 4px;
+  width: 40px;
+  height: 38px;
+  border: 0;
+  background: none;
+  color: var(--ink2);
+  display: grid;
+  place-items: center;
+}
+.pw svg {
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.pw .slash {
+  opacity: 0;
+}
+.pw button[aria-pressed='true'] .slash {
+  opacity: 1;
+}
+.check {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  font-weight: 600;
+}
+.check input {
+  width: 22px;
+  height: 22px;
+  accent-color: var(--go);
+}
+.seg {
+  display: flex;
+  gap: 4px;
+  background: var(--soft);
+  padding: 4px;
+  border-radius: var(--r);
+  margin-bottom: 14px;
+  overflow-x: auto;
+}
+.seg button {
+  flex: 1;
+  border: 0;
+  background: none;
+  padding: 9px 14px;
+  border-radius: 6px;
+  font-weight: 600;
+  color: var(--ink2);
+  white-space: nowrap;
+}
+.seg button[aria-pressed='true'] {
+  background: #fff;
+  color: var(--ink);
+  box-shadow: 0 1px 2px #14263d2e;
+}

@@ -1,0 +1,93 @@
+/* Record lists, totals and empty-page notes. */
+
+.list-rows {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+}
+.li {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 2px 14px;
+  padding: 12px 14px;
+  border: 0;
+  border-bottom: 1px solid var(--soft);
+  width: 100%;
+  background: none;
+  text-align: left;
+}
+.li:last-child {
+  border-bottom: 0;
+}
+button.li:hover {
+  background: #f7f9fb;
+}
+.li b {
+  overflow-wrap: anywhere;
+}
+.li .side {
+  text-align: right;
+  font-weight: 700;
+}
+.li .full {
+  grid-column: 1/-1;
+}
+.empty {
+  background: var(--card);
+  border: 1px dashed #9aa8b9;
+  border-radius: var(--r);
+  padding: 28px 18px;
+  text-align: center;
+}
+.empty p {
+  color: var(--ink2);
+  margin: 4px 0 12px;
+}
+.filters {
+  margin-bottom: 14px;
+}
+@media (max-width: 560px) {
+  .filters {
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+  .filters > :first-child,
+  .filters > :last-child {
+    grid-column: 1/-1;
+  }
+}
+.sum {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 5px 16px;
+}
+.sum .big {
+  font: 700 26px/1.2 var(--cond);
+}
+.stats {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+  margin-bottom: 14px;
+}
+.stat {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+  padding: 14px;
+}
+.stat strong {
+  display: block;
+  font: 700 34px/1.15 var(--cond);
+  overflow-wrap: anywhere;
+}
+.two {
+  display: grid;
+  gap: 14px;
+}
+@media (min-width: 1000px) {
+  .two {
+    grid-template-columns: 1.25fr 1fr;
+    align-items: start;
+  }
+}

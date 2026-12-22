@@ -1,0 +1,92 @@
+/* Dialog windows, pop-up messages and the sign-in page. */
+
+dialog {
+  border: 0;
+  border-radius: 12px;
+  padding: 0;
+  width: min(640px, calc(100vw - 20px));
+  max-height: calc(100dvh - 24px);
+  color: var(--ink);
+  box-shadow: 0 24px 70px #14263d73;
+}
+dialog::backdrop {
+  background: #14263d99;
+}
+.dlg {
+  padding: 18px;
+}
+.dlg h2 {
+  margin-bottom: 8px;
+  padding-right: 44px;
+}
+.dlg .x {
+  position: absolute;
+  right: 10px;
+  top: 10px;
+  width: 40px;
+  height: 40px;
+  border: 0;
+  background: none;
+  font-size: 26px;
+  line-height: 1;
+}
+.dlg .actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 16px;
+}
+#toast {
+  pointer-events: none;
+  position: fixed;
+  z-index: 99;
+  left: 50%;
+  bottom: 92px;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: calc(100vw - 28px);
+  background: var(--ink);
+  color: #fff;
+  padding: 12px 18px;
+  border-radius: var(--r);
+  font-weight: 600;
+  box-shadow: 0 8px 24px #14263d66;
+  border: 0;
+  margin: 0;
+  inset: auto auto 92px 50%;
+}
+#toast.bad {
+  background: var(--bad);
+}
+.login {
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: var(--ink);
+}
+.login .panel {
+  width: min(410px, 100%);
+  padding: 24px;
+  margin: 0;
+  border-top: 8px solid var(--tag);
+}
+.login form {
+  display: grid;
+  gap: 14px;
+  margin-top: 18px;
+}
+code {
+  background: var(--soft);
+  padding: 1px 5px;
+  border-radius: 4px;
+  overflow-wrap: anywhere;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .btn,
+  .opt {
+    transition:
+      background 0.12s,
+      border-color 0.12s;
+  }
+}

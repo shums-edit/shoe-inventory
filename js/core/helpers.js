@@ -1,0 +1,86 @@
+// Small helpers: rupee and date formatting, name matching, sizes.
+
+export const $ = (s, r = document) => r.querySelector(s);
+
+export const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+
+export const esc = (v) =>
+  String(v ?? '').replace(
+    /[&<>"']/g,
+    (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c],
+  );
+
+export const r2 = (n) => Math.round((n + Number.EPSILON) * 100) / 100;
+
+export const nf = new Intl.NumberFormat('en-IN', { maximumFractionDigits: 2 });
+
+export const nf2 = new Intl.NumberFormat('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+export const rs = (n) =>
+  (n < 0 ? '-' : '') + '₹' + (Number.isInteger(n || 0) ? nf : nf2).format(Math.abs(n || 0));
+
+export const pairs = (n) => nf.format(n) + (n === 1 ? ' pair' : ' pairs');
+
+export const clean = (s) =>
+  String(s ?? '')
+    .trim()
+    .replace(/\s+/g, ' ');
+
+// "Puma 1", "puma1" and "PUMA-1" all give the same key, which is how duplicates are blocked.
+export const key = (s) =>
+  clean(s)
+    .normalize('NFKC')
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}.+]/gu, '')
+    .replace(/^\.+|\.+$/g, '');
+
+export const itemId = (b, c, l) => `${key(b)}~${key(c) || '-'}~${key(l)}`;
+
+export const plain = (s) => /^[\x20-\x7e\xa0-\xff]*$/.test(s);
+
+export const sizeKey = (s) => {
+  s = clean(s).toUpperCase();
+  return /^\d+(\.\d+)?$/.test(s) ? String(Number(s)) : s;
+};
+
+export const sortSizes = (a) =>
+  [...a].sort((x, y) => parseFloat(x) - parseFloat(y) || String(x).localeCompare(y, 'en', { numeric: true }));
+
+export const total = (o) => Object.values(o || {}).reduce((a, b) => a + b, 0);
+
+export const today = () => {
+  const d = new Date();
+  return new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10);
+};
+
+export const showDate = (s) =>
+  s
+    ? new Date(s + 'T00:00').toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })
+    : '';
+
+export const showTime = (t) =>
+  t?.toDate
+    ? t
+        .toDate()
+        .toLocaleString('en-IN', {
+          day: '2-digit',
+          month: 'short',
+          year: 'numeric',
+          hour: 'numeric',
+          minute: '2-digit',
+        })
+    : '';
+
+export const sizeText = (o) =>
+  sortSizes(Object.keys(o))
+    .filter((s) => o[s] > 0)
+    .map((s) => `${s}×${o[s]}`)
+    .join(', ');
+
+export const shoe = (i) => `${i.brand}${i.code ? ' (' + i.code + ')' : ''}, ${i.colour}`;
+
+export class Stop extends Error {}
+
+export const stop = (m) => {
+  throw new Stop(m);
+};

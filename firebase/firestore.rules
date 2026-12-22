@@ -1,0 +1,102 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ---- who is asking ----
+    function me() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+    }
+    function isStaff() {
+      return request.auth != null && me().active == true;
+    }
+    function isAdmin() {
+      return request.auth != null && me().active == true && me().role == 'admin';
+    }
+
+    // ---- logins ----
+    match /users/{uid} {
+      allow get: if request.auth != null && (request.auth.uid == uid || isAdmin());
+      allow list: if isAdmin();
+      // An admin manages other people, never their own role by mistake.
+      allow create, update: if isAdmin() && request.auth.uid != uid;
+    }
+
+    // ---- shop settings (admin only) and the bill number ----
+    match /settings/{id} {
+      allow read: if isStaff();
+      allow write: if isAdmin();
+    }
+    match /counters/{id} {
+      allow read: if isStaff();
+      allow create: if isAdmin() || (isStaff() && request.resource.data.next == 2);
+      allow update: if isAdmin() || (isStaff() && request.resource.data.next == resource.data.next + 1);
+    }
+
+    // ---- brand and colour lists ----
+    match /brands/{id} {
+      allow read: if isStaff();
+      allow create: if isStaff() && request.resource.data.name.size() > 0;
+      allow delete: if isAdmin();
+    }
+    match /colours/{id} {
+      allow read: if isStaff();
+      allow create: if isStaff() && request.resource.data.name.size() > 0;
+      allow delete: if isAdmin();
+    }
+
+    // ---- stock: always equals purchased minus sold, never below zero ----
+    match /items/{id} {
+      allow read: if isStaff();
+      allow create: if isStaff()
+        && request.resource.data.total == request.resource.data.purchased - request.resource.data.sold
+        && request.resource.data.sold == 0
+        && request.resource.data.total > 0;
+      allow update: if isStaff()
+        && request.resource.data.total == request.resource.data.purchased - request.resource.data.sold
+        && request.resource.data.total >= 0
+        && (isAdmin() || (request.resource.data.purchased >= resource.data.purchased
+                          && request.resource.data.sold >= resource.data.sold));
+      allow delete: if isAdmin();
+    }
+
+    // ---- purchases: staff add, only admin edits or deletes ----
+    match /purchases/{id} {
+      allow read: if isStaff();
+      allow create: if isStaff()
+        && request.resource.data.by == request.auth.uid
+        && request.resource.data.qty > 0;
+      allow update, delete: if isAdmin();
+    }
+
+    // ---- bills: staff create and add payments, only admin cancels or returns ----
+    match /sales/{id} {
+      allow read: if isStaff();
+      allow create: if isStaff()
+        && request.resource.data.by == request.auth.uid
+        && request.resource.data.status == 'active'
+        && request.resource.data.qty > 0
+        && request.resource.data.paid >= 0
+        && request.resource.data.paid <= request.resource.data.net;
+      allow update: if isAdmin() || (isStaff()
+        && resource.data.status == 'active'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['payments', 'paid', 'due', 'refund'])
+        && request.resource.data.paid > resource.data.paid
+        && request.resource.data.paid <= resource.data.net
+        && request.resource.data.due < resource.data.due
+        && request.resource.data.due >= 0);
+      // Bills are never deleted, only cancelled, so bill numbers have no gaps.
+    }
+
+    match /clients/{id} {
+      allow read, create, update: if isStaff();
+    }
+
+    // ---- history: anyone's action is recorded, only admin reads, nobody edits ----
+    match /history/{id} {
+      allow read: if isAdmin();
+      allow create: if isStaff()
+        && request.resource.data.by == request.auth.uid
+        && request.resource.data.at == request.time;
+    }
+  }
+}

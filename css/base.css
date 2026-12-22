@@ -1,0 +1,80 @@
+/* Colours, fonts and page basics. Change the app colours here. */
+
+:root {
+  color-scheme: light;
+  --ink: #14263d;
+  --ink2: #52627a;
+  --line: #cbd4df;
+  --soft: #e4eaf1;
+  --bg: #eef2f6;
+  --card: #fff;
+  --go: #0a6a50;
+  --go-soft: #dff1ea;
+  --tag: #f2b705;
+  --low: #8a5200;
+  --low-soft: #fff0cc;
+  --bad: #b3261e;
+  --bad-soft: #fce8e6;
+  --r: 8px;
+  --cond: 'Barlow Condensed', 'Arial Narrow', sans-serif;
+}
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font:
+    500 16px/1.45 Barlow,
+    system-ui,
+    sans-serif;
+  -webkit-text-size-adjust: 100%;
+}
+h1,
+h2,
+h3,
+p {
+  margin: 0;
+}
+h1 {
+  font: 700 30px/1.1 var(--cond);
+}
+h2 {
+  font: 700 22px/1.15 var(--cond);
+}
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+button {
+  cursor: pointer;
+}
+[hidden] {
+  display: none !important;
+}
+:focus-visible {
+  outline: 3px solid #3b82d6;
+  outline-offset: 2px;
+}
+.muted {
+  color: var(--ink2);
+}
+.small {
+  font-size: 14px;
+}
+.num {
+  font-variant-numeric: tabular-nums;
+}
+.right {
+  text-align: right;
+}
+.bad {
+  color: var(--bad);
+}
+.good {
+  color: var(--go);
+}
