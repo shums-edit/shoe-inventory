@@ -18,7 +18,9 @@ service cloud.firestore {
       allow get: if request.auth != null && (request.auth.uid == uid || isAdmin());
       allow list: if isAdmin();
       // An admin manages other people, never their own role by mistake.
-      allow create, update: if isAdmin() && request.auth.uid != uid;
+      allow create, update: if isAdmin() && request.auth.uid != uid
+        && request.resource.data.role in ['admin', 'staff']
+        && request.resource.data.active is bool;
     }
 
     // ---- shop settings (admin only) and the bill number ----
@@ -76,7 +78,8 @@ service cloud.firestore {
         && request.resource.data.status == 'active'
         && request.resource.data.qty > 0
         && request.resource.data.paid >= 0
-        && request.resource.data.paid <= request.resource.data.net;
+        && request.resource.data.paid <= request.resource.data.net
+        && request.resource.data.discount >= 0;
       allow update: if isAdmin() || (isStaff()
         && resource.data.status == 'active'
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['payments', 'paid', 'due', 'refund'])

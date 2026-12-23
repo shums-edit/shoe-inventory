@@ -17,6 +17,7 @@ The app must run from a web address (GitHub Pages or VS Code Live Server). Openi
 |---|---|
 | `firebase/firebase-config.js` | Your Firebase project values |
 | `firebase/firestore.rules` | Who can read and change what |
+| `js/config/hidden-logins.js` | Logins hidden from Admin > Staff |
 | `css/base.css` | Colours, fonts and page basics. Change the app colours here. |
 | `css/layout.css` | Top bar, menu and page width. |
 | `css/forms.css` | Buttons, inputs and tabs. |
@@ -34,6 +35,8 @@ The app must run from a web address (GitHub Pages or VS Code Live Server). Openi
 | `js/components/size-boxes.js` | The row of size boxes used in Purchase and Sale. |
 | `js/components/tabs.js` | The tab buttons at the top of Sale and Admin. |
 | `js/data/purchase-actions.js` | Saving, editing and deleting purchases, with the stock change. |
+| `js/data/discount-actions.js` | Changing the discount on a saved bill (admin only). |
+| `js/pages/sale/edit-discount.js` | Admin window to change a bill's discount and remark. |
 | `js/data/bill-actions.js` | Bill totals and GST, saving bills, payments, returns and cancelling. |
 | `js/pages/login.js` | Sign-in page. |
 | `js/pages/layout.js` | Top bar, menu, moving between pages, and live updates. |
@@ -53,6 +56,6 @@ The app must run from a web address (GitHub Pages or VS Code Live Server). Openi
 | `js/pages/admin/admin.js` | Admin page: chooses between Money, History, Staff and Settings. |
 | `js/pages/admin/money.js` | Money tab: invested, sold, received, due. |
 | `js/pages/admin/history.js` | History tab. |
-| `js/pages/admin/staff.js` | Staff tab: add staff, remove access, password reset. |
+| `js/pages/admin/staff.js` | Staff tab: add logins (staff or admin), change role, remove access, password reset. |
 | `js/pages/admin/settings.js` | Settings tab: shop details, bill number, GST, stock. |
 | `js/app.js` | Starts the app and decides whether to show sign-in or the pages. |

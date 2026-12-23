@@ -17,7 +17,7 @@ export function billPdf(b) {
     money = (n) => (n < 0 ? '-' : '') + nf2.format(Math.abs(n));
   let y = 18;
   const x = b.status === 'cancelled',
-    m = billMath(b.lines, b.gst);
+    m = billMath(b.lines, b.gst, b.discount);
   p.setTextColor(...INK)
     .setFont('helvetica', 'bold')
     .setFontSize(18);
@@ -81,7 +81,14 @@ export function billPdf(b) {
   });
   y = p.lastAutoTable.finalY + 8;
   const rows = [
-    [`Total pairs: ${b.lines.reduce((a, l) => a + l.qty - total(l.ret), 0)}`, money(m.taxable)],
+    [`Total pairs: ${b.lines.reduce((a, l) => a + l.qty - total(l.ret), 0)}`, money(m.sub)],
+    ...(m.disc
+      ? [
+          ['Discount', '- ' + money(m.disc)],
+          ...(b.discountNote ? [[b.discountNote, '', 0, 1]] : []),
+          ...(b.gst.on ? [['Taxable amount', money(m.taxable)]] : []),
+        ]
+      : []),
     ...(b.gst.on
       ? b.gst.inter
         ? [[`IGST ${b.gst.rate}%`, money(m.tax)]]
@@ -100,7 +107,15 @@ export function billPdf(b) {
     p.addPage();
     y = 20;
   }
-  for (const [a, v, big] of rows) {
+  for (const [a, v, big, note] of rows) {
+    if (note) {
+      const l = p.splitTextToSize(a, R - 122);
+      p.setFont('helvetica', 'italic').setFontSize(8.5).setTextColor(90, 100, 115);
+      p.text(l, 122, y - 2);
+      p.setTextColor(...INK);
+      y += l.length * 3.8 + 1.5;
+      continue;
+    }
     p.setFont('helvetica', big ? 'bold' : 'normal').setFontSize(big ? 11.5 : 10);
     p.text(a, 122, y);
     p.text(v, R, y, { align: 'right' });

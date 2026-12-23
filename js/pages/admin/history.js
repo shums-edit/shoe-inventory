@@ -6,7 +6,7 @@ import { getDocs, limit, orderBy, query, startAfter, where } from '../../../fire
 import { C } from '../../core/database.js';
 
 export function historyView(b) {
-  const types = ['Purchase', 'Sale', 'Payment', 'Return', 'Cancel', 'Edit', 'Delete', 'Staff', 'Settings'];
+  const types = ['Purchase', 'Sale', 'Payment', 'Discount', 'Return', 'Cancel', 'Edit', 'Delete', 'Staff', 'Settings'];
   b.innerHTML = `<div class="grid" style="margin-bottom:14px"><label class="f"><span>From</span><input type="date" id="hf" max="${today()}"></label><label class="f"><span>To</span><input type="date" id="ht" max="${today()}"></label><label class="f"><span>Action</span><select id="hy"><option value="">All actions</option>${types.map((t) => `<option>${t}</option>`).join('')}</select></label></div><div id="hl"></div>`;
   let docs,
     last,

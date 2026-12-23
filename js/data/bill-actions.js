@@ -5,11 +5,14 @@ import { D, log, stamp, tx } from '../core/database.js';
 import { S } from '../core/state.js';
 import { serverTimestamp } from '../../firebase/firebase.js';
 
-export function billMath(lines, gst) {
-  const taxable = r2(lines.reduce((a, l) => a + r2((l.qty - total(l.ret)) * l.rate), 0));
+// Discount is a fixed rupee amount taken off the shoes total. GST (when on) is worked out after the discount.
+export function billMath(lines, gst, discount = 0) {
+  const sub = r2(lines.reduce((a, l) => a + r2((l.qty - total(l.ret)) * l.rate), 0));
+  const disc = Math.min(sub, Math.max(0, r2(+discount || 0)));
+  const taxable = r2(sub - disc);
   const half = gst?.on ? r2((taxable * gst.rate) / 200) : 0;
   const tax = !gst?.on ? 0 : gst.inter ? r2((taxable * gst.rate) / 100) : r2(half * 2);
-  return { taxable, half, tax, net: r2(taxable + tax) };
+  return { sub, disc, taxable, half, tax, net: r2(taxable + tax) };
 }
 
 export const balance = (net, paid) => ({
@@ -43,7 +46,7 @@ export async function saveBill(ref, b) {
     const seq = cnt.exists() ? cnt.data().next : 1,
       prefix = S.settings.billPrefix,
       billNo = prefix + seq;
-    const m = billMath(b.lines, b.gst),
+    const m = billMath(b.lines, b.gst, b.discount),
       qty = b.lines.reduce((a, l) => a + l.qty, 0),
       ck = key(b.client.name);
     its.forEach((s, i) => {
@@ -62,6 +65,8 @@ export async function saveBill(ref, b) {
       clientKey: ck,
       lines: b.lines,
       gst: b.gst,
+      discount: m.disc,
+      discountNote: b.discountNote,
       qty,
       gross: m.net,
       net: m.net,
@@ -77,7 +82,7 @@ export async function saveBill(ref, b) {
     log(
       t,
       'Sale',
-      `Bill ${billNo} to ${b.client.name}: ${pairs(qty)}, ${rs(m.net)}, paid ${rs(b.paid)}. ${b.lines.map((l) => `${shoe(l)}: ${sizeText(l.sizes)}`).join('; ')}`,
+      `Bill ${billNo} to ${b.client.name}: ${pairs(qty)}, ${rs(m.net)}${m.disc ? ` after ${rs(m.disc)} discount${b.discountNote ? ' (' + b.discountNote + ')' : ''}` : ''}, paid ${rs(b.paid)}. ${b.lines.map((l) => `${shoe(l)}: ${sizeText(l.sizes)}`).join('; ')}`,
     );
     out = { id: ref.id, ...sale };
   });
@@ -137,11 +142,13 @@ export async function putBack(id, asked) {
     });
     const n = back.reduce((a, o) => a + total(o), 0);
     if (asked && !n) stop('Enter how many pairs came back.');
-    const net = asked ? billMath(lines, b.gst).net : 0,
+    const m = billMath(lines, b.gst, b.discount),
+      net = asked ? m.net : 0,
       bal = balance(net, b.paid);
     t.update(ref, {
       lines,
       net,
+      ...(asked && m.disc !== (b.discount || 0) ? { discount: m.disc } : {}),
       ...bal,
       ...(asked ? {} : { status: 'cancelled', cancelledBy: S.me.name, cancelledAt: serverTimestamp() }),
     });

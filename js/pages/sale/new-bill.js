@@ -35,6 +35,8 @@ export function resetBill() {
     date: '',
     paid: '',
     mode: 'Cash',
+    discount: '',
+    discountNote: '',
     gstRate: null,
     inter: false,
   };
@@ -58,6 +60,7 @@ export function newBill(b) {
         : ''
     }
     <label class="f"><span>Bill date</span><input name="date" type="date" max="${today()}" value="${bill.date}"></label></div>
+    <div class="grid" style="margin-top:12px"><label class="f"><span>Discount (₹) <i>(optional)</i></span><input name="discount" data-money inputmode="decimal" placeholder="0" value="${esc(bill.discount)}"></label><label class="f"><span>Discount remark <i>(optional)</i></span><input name="discountNote" maxlength="80" placeholder="For example: Rs 2 off each pair" value="${esc(bill.discountNote)}"></label></div>
     <div class="sum" id="billSum" style="margin:16px 0"></div>
     <div class="grid"><label class="f"><span>Paid now (₹)</span><input name="paid" data-money inputmode="decimal" placeholder="0" value="${esc(bill.paid)}"></label><label class="f"><span>Paid by</span><select name="mode">${['Cash', 'UPI', 'Bank', 'Cheque'].map((x) => `<option ${x === bill.mode ? 'selected' : ''}>${x}</option>`).join('')}</select></label></div>
     <p style="margin-top:8px"><button type="button" class="link" id="fullPaid">Paid in full</button></p><div class="sum" style="margin:10px 0"><span>Balance due</span><b class="right num big" id="billDue"></b></div>
@@ -120,11 +123,12 @@ export function newBill(b) {
         if (f.gstin) f.gstin.value = x.gstin || '';
       }
     }
+    $('#billErr').textContent = '';
     keepBill();
     drawSum();
   };
   $('#fullPaid').onclick = () => {
-    f.paid.value = bill.lines.length ? billMath(bill.lines, billGst()).net : '';
+    f.paid.value = bill.lines.length ? billMath(bill.lines, billGst(), bill.discount).net : '';
     keepBill();
     drawSum();
   };
@@ -146,6 +150,8 @@ export function keepBill() {
     date: f.date.value,
     paid: f.paid.value,
     mode: f.mode.value,
+    discount: f.discount.value,
+    discountNote: f.discountNote.value,
   });
   if (f.gstRate) {
     bill.gstRate = f.gstRate.value;
@@ -273,8 +279,12 @@ export function drawCart() {
   );
 }
 
-export const sumRows = (lines, gst, m) =>
-  `<span>${pairs(lines.reduce((a, l) => a + l.qty - total(l.ret), 0))}</span><span class="right num">${rs(m.taxable)}</span>` +
+export const sumRows = (lines, gst, m, note) =>
+  `<span>${pairs(lines.reduce((a, l) => a + l.qty - total(l.ret), 0))}</span><span class="right num">${rs(m.sub)}</span>` +
+  (m.disc
+    ? `<span>Discount</span><span class="right num good">− ${rs(m.disc)}</span>${note ? `<span class="small muted" style="grid-column:1/-1;margin-top:-4px">${esc(note)}</span>` : ''}` +
+      (gst.on ? `<span>Taxable amount</span><span class="right num">${rs(m.taxable)}</span>` : '')
+    : '') +
   (gst.on
     ? gst.inter
       ? `<span>IGST ${gst.rate}%</span><span class="right num">${rs(m.tax)}</span>`
@@ -282,9 +292,10 @@ export const sumRows = (lines, gst, m) =>
     : '');
 
 export function drawSum() {
-  const m = billMath(bill.lines, billGst());
+  const m = billMath(bill.lines, billGst(), bill.discount);
   $('#billSum').innerHTML =
-    sumRows(bill.lines, billGst(), m) + `<b>Bill total</b><b class="right num big">${rs(m.net)}</b>`;
+    sumRows(bill.lines, billGst(), m, clean(bill.discountNote)) +
+    `<b>Bill total</b><b class="right num big">${rs(m.net)}</b>`;
   $('#billDue').textContent = rs(balance(m.net, +bill.paid || 0).due);
 }
 
@@ -299,7 +310,10 @@ export function submitBill(e) {
   const f = $('#billForm'),
     err = $('#billErr'),
     g = billGst(),
-    m = billMath(bill.lines, g),
+    sub = billMath(bill.lines, g).sub,
+    discount = r2(+bill.discount || 0),
+    discountNote = clean(bill.discountNote),
+    m = billMath(bill.lines, g, discount),
     paid = r2(+bill.paid || 0);
   const c = Object.fromEntries(Object.entries(bill.client).map(([k, v]) => [k, clean(v)]));
   c.gstin = c.gstin.toUpperCase();
@@ -320,9 +334,13 @@ export function submitBill(e) {
                 ? 'GST % is not valid.'
                 : !bill.date || bill.date > today()
                   ? 'Enter a valid bill date.'
-                  : paid > m.net
-                    ? `Paid amount can't be more than the bill total of ${rs(m.net)}.`
-                    : '';
+                  : discount > sub
+                    ? `Discount can't be more than the shoes total of ${rs(sub)}.`
+                    : discountNote && !plain(discountNote)
+                      ? 'Use English letters in the discount remark, so the PDF prints correctly.'
+                      : paid > m.net
+                        ? `Paid amount can't be more than the bill total of ${rs(m.net)}.`
+                        : '';
   if (err.textContent) return;
   busy($('.go', f), async () => {
     const s = await saveBill(bill.ref, {
@@ -332,6 +350,8 @@ export function submitBill(e) {
       paid,
       mode: bill.mode,
       gst: g,
+      discount,
+      discountNote: discount ? discountNote : '',
     });
     resetBill();
     if (S.view === 'sale') go('sale', 'new');
