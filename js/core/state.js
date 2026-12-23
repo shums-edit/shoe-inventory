@@ -30,3 +30,4 @@ export const S = {
 };
 
 export const isAdmin = () => S.me?.role === 'admin';
+export const isOwner = () => isAdmin() && S.me?.owner === true;

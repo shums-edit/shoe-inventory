@@ -7,7 +7,8 @@
 3. Copy everything from `firebase/firestore.rules` into Firestore > Rules and publish.
 4. In Authentication, add the admin's email and password, then copy the User UID.
 5. In Firestore, create the collection `users` with a document whose ID is that UID: `name` (string), `email` (string), `role` (string) = `admin`, `active` (boolean) = `true`.
-6. Upload all files and folders to GitHub, keeping the folders as they are, and turn on GitHub Pages.
+6. For the owner only, add the field `owner` (boolean) = `true` to your own document in `users`. This shows the Security tab, where you set the history delete password.
+7. Upload all files and folders to GitHub, keeping the folders as they are, and turn on GitHub Pages.
 
 The app must run from a web address (GitHub Pages or VS Code Live Server). Opening index.html by double-clicking will not work.
 
@@ -56,6 +57,12 @@ The app must run from a web address (GitHub Pages or VS Code Live Server). Openi
 | `js/pages/admin/admin.js` | Admin page: chooses between Money, History, Staff and Settings. |
 | `js/pages/admin/money.js` | Money tab: invested, sold, received, due. |
 | `js/pages/admin/history.js` | History tab. |
+| `js/core/password.js` | Scrambles the 10-digit history delete password. |
+| `js/data/security-actions.js` | Setting the delete password (owner only). |
+| `js/data/history-actions.js` | Deleting history records with the password. |
+| `js/pages/admin/security.js` | Security tab, only for the owner account. |
+| `js/backup/backup.js` | Download backup: zip with inventory, sales, purchases, staff and history CSVs. |
+| `js/backup/csv.js` | Builds CSV text that opens in Excel. |
 | `js/pages/admin/staff.js` | Staff tab: add logins (staff or admin), change role, remove access, password reset. |
 | `js/pages/admin/settings.js` | Settings tab: shop details, bill number, GST, stock. |
 | `js/app.js` | Starts the app and decides whether to show sign-in or the pages. |

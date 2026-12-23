@@ -9,15 +9,18 @@ import { friendly } from '../../components/messages.js';
 export async function moneyView(b) {
   b.innerHTML = '<div class="empty">Adding everything up…</div>';
   try {
-    const [p, s] = await Promise.all([
-      getAggregateFromServer(C('purchases'), { a: sum('amount') }),
-      getAggregateFromServer(C('sales'), {
-        net: sum('net'),
-        paid: sum('paid'),
-        due: sum('due'),
-        refund: sum('refund'),
-      }),
+    // One total per request: adding several totals in one request needs an extra Firebase index.
+    const total = async (name, field) =>
+      (await getAggregateFromServer(C(name), { v: sum(field) })).data().v || 0;
+    const [a, net, paid, due, refund] = await Promise.all([
+      total('purchases', 'amount'),
+      total('sales', 'net'),
+      total('sales', 'paid'),
+      total('sales', 'due'),
+      total('sales', 'refund'),
     ]);
+    const p = { data: () => ({ a }) },
+      s = { data: () => ({ net, paid, due, refund }) };
     if (!b.isConnected) return;
     const P = p.data(),
       T = s.data(),

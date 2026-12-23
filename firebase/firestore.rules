@@ -12,15 +12,26 @@ service cloud.firestore {
     function isAdmin() {
       return request.auth != null && me().active == true && me().role == 'admin';
     }
+    // The owner is marked by hand in Firebase (owner: true). Only the owner sets the delete password.
+    function isOwner() {
+      return isAdmin() && me().get('owner', false) == true;
+    }
 
     // ---- logins ----
     match /users/{uid} {
       allow get: if request.auth != null && (request.auth.uid == uid || isAdmin());
       allow list: if isAdmin();
-      // An admin manages other people, never their own role by mistake.
-      allow create, update: if isAdmin() && request.auth.uid != uid
+      // An admin manages other people, never their own role by mistake, never the owner,
+      // and can never make someone the owner.
+      allow create: if isAdmin() && request.auth.uid != uid
         && request.resource.data.role in ['admin', 'staff']
-        && request.resource.data.active is bool;
+        && request.resource.data.active is bool
+        && !('owner' in request.resource.data);
+      allow update: if isAdmin() && request.auth.uid != uid
+        && resource.data.get('owner', false) != true
+        && request.resource.data.role in ['admin', 'staff']
+        && request.resource.data.active is bool
+        && !('owner' in request.resource.data);
     }
 
     // ---- shop settings (admin only) and the bill number ----
@@ -94,9 +105,29 @@ service cloud.firestore {
       allow read, create, update: if isStaff();
     }
 
+    // ---- history delete password ----
+    // The password is stored only as a scrambled code. Nobody can read the list of codes;
+    // Firebase checks a typed password by looking it up here.
+    match /security/{id} {
+      allow read, write: if isOwner();
+    }
+    match /deleteKeys/{key} {
+      allow create, delete: if isOwner();
+    }
+    // Written together with each history delete, to prove the password was typed just now.
+    match /deleteRequests/{uid} {
+      allow create, update: if isAdmin() && request.auth.uid == uid
+        && request.resource.data.at == request.time
+        && exists(/databases/$(database)/documents/deleteKeys/$(request.resource.data.key));
+    }
+
     // ---- history: anyone's action is recorded, only admin reads, nobody edits ----
+    // Deleting needs the password, checked by Firebase in the same save.
     match /history/{id} {
       allow read: if isAdmin();
+      allow delete: if isAdmin()
+        && getAfter(/databases/$(database)/documents/deleteRequests/$(request.auth.uid)).data.at == request.time
+        && exists(/databases/$(database)/documents/deleteKeys/$(getAfter(/databases/$(database)/documents/deleteRequests/$(request.auth.uid)).data.key));
       allow create: if isStaff()
         && request.resource.data.by == request.auth.uid
         && request.resource.data.at == request.time;
