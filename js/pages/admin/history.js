@@ -19,9 +19,11 @@ export function historyView(b) {
     'Return',
     'Cancel',
     'Edit',
+    'Recycle bin',
     'Delete',
     'Staff',
     'Settings',
+    'Clean',
   ];
   b.innerHTML = `<div class="row" style="justify-content:space-between;margin-bottom:12px"><button class="btn" id="backup">Download backup (zip)</button></div>
     <div class="grid" style="margin-bottom:14px"><label class="f"><span>From</span><input type="date" id="hf" max="${today()}"></label><label class="f"><span>To</span><input type="date" id="ht" max="${today()}"></label><label class="f"><span>Action</span><select id="hy"><option value="">All actions</option>${types.map((t) => `<option>${t}</option>`).join('')}</select></label></div>

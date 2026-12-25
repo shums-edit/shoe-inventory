@@ -13,11 +13,10 @@ import {
   rs,
   shoe,
   sizeText,
-  sortSizes,
   today,
   total,
 } from '../../core/helpers.js';
-import { S } from '../../core/state.js';
+import { S, liveItems, orderSizes } from '../../core/state.js';
 import { combo } from '../../components/pick-list.js';
 import { balance, billMath, saveBill } from '../../data/bill-actions.js';
 import { readSizes, sizeInputs } from '../../components/size-boxes.js';
@@ -40,8 +39,10 @@ export function resetBill() {
     gstRate: null,
     inter: false,
   };
-  pick = { brandKey: '', item: null, edit: -1 };
+  pick = { brandKey: null, item: null, edit: -1 };
 }
+
+const pickLabel = (i) => `${i.colour}${i.code ? ` · ${i.code}` : ''}${i.category ? ` · ${i.category}` : ''}`;
 
 export function newBill(b) {
   bill.ref ||= D('sales');
@@ -66,17 +67,18 @@ export function newBill(b) {
     <p style="margin-top:8px"><button type="button" class="link" id="fullPaid">Paid in full</button></p><div class="sum" style="margin:10px 0"><span>Balance due</span><b class="right num big" id="billDue"></b></div>
     <div class="err" role="alert" id="billErr" style="margin-bottom:8px"></div><button class="btn go wide">Save bill</button></form></div>`;
   const f = $('#billForm');
-  pick = { brandKey: '', item: null, edit: -1 };
+  pick = { brandKey: null, item: null, edit: -1 };
   pick.brand = combo($('#pBrand'), {
     placeholder: 'Search brand or code',
+    // One entry per brand in stock, plus "No brand" for shoes saved with only a code.
     options: () =>
-      S.brands
-        .map((x) => {
-          const its = S.items.filter((i) => i.brandKey === x.id),
+      [...new Map(liveItems().map((i) => [i.brandKey || '', i.brand || 'No brand']))]
+        .map(([id, label]) => {
+          const its = liveItems().filter((i) => (i.brandKey || '') === id),
             n = its.reduce((a, i) => a + i.total, 0);
           return {
-            id: x.id,
-            label: x.name,
+            id,
+            label,
             search: its.map((i) => i.code).filter(Boolean),
             sub: n ? pairs(n) : 'Finished',
             off: !n,
@@ -84,7 +86,7 @@ export function newBill(b) {
         })
         .sort((a, c) => a.off - c.off || a.label.localeCompare(c.label, 'en', { numeric: true })),
     onPick: (o) => {
-      if (o.id !== pick.brandKey) {
+      if (o.id !== pick.brandKey || pick.brandKey === null) {
         pick.brandKey = o.id;
         pick.item = null;
         pick.edit = -1;
@@ -99,11 +101,12 @@ export function newBill(b) {
   pick.colour = combo($('#pColour'), {
     placeholder: 'Pick a brand first',
     options: () =>
-      S.items
-        .filter((i) => i.brandKey === pick.brandKey)
+      liveItems()
+        .filter((i) => (i.brandKey || '') === pick.brandKey)
         .map((i) => ({
           id: i.id,
-          label: i.colour + (i.code ? ` · ${i.code}` : ''),
+          label: pickLabel(i),
+          search: [i.code, i.category].filter(Boolean),
           sub: i.total ? pairs(i.total) : 'Finished',
           off: !i.total,
         }))
@@ -173,7 +176,7 @@ export function drawPick() {
     return;
   }
   const ln = bill.lines[pick.edit];
-  box.innerHTML = `<p style="margin:16px 0 6px;font-weight:700">Pairs in each size</p><div class="ladder">${sizeInputs(sortSizes(Object.keys(it.sizes)), ln?.sizes || {}, true)}</div><div class="err" role="alert" id="pErr"></div>
+  box.innerHTML = `<p style="margin:16px 0 6px;font-weight:700">Pairs in each size</p><div class="ladder">${sizeInputs(orderSizes(it.category, Object.keys(it.sizes)), ln?.sizes || {}, true)}</div><div class="err" role="alert" id="pErr"></div>
     <div class="grid" style="margin-top:14px;align-items:end"><label class="f"><span>Selling price per pair (₹)</span><input id="pRate" data-money inputmode="decimal" autocomplete="off" value="${ln?.rate || it.lastRate || ''}"></label><button class="btn go" id="pAdd" type="button">${ln ? 'Update shoes' : 'Add to bill'}</button></div><p class="small muted num" id="pTot" style="margin-top:8px"></p>`;
   box.oninput = checkPick;
   checkPick();
@@ -186,6 +189,7 @@ export function drawPick() {
     if (!(rate > 0)) return (err.textContent = 'Enter the selling price per pair.');
     const line = {
       itemId: it.id,
+      category: it.category || '',
       brand: it.brand,
       code: it.code,
       colour: it.colour,
@@ -197,7 +201,7 @@ export function drawPick() {
     pick.edit >= 0 ? (bill.lines[pick.edit] = line) : bill.lines.push(line);
     pick.item = null;
     pick.edit = -1;
-    pick.brandKey = '';
+    pick.brandKey = null;
     pick.brand.set('');
     pick.colour.set('');
     pick.colour.input.disabled = true;
@@ -236,8 +240,8 @@ export function editLine(i) {
   pick.edit = i;
   pick.item = l.itemId;
   pick.brandKey = key(l.brand);
-  pick.brand.set(l.brand);
-  pick.colour.set(l.colour + (l.code ? ` · ${l.code}` : ''));
+  pick.brand.set(l.brand || 'No brand');
+  pick.colour.set(pickLabel(l));
   pick.colour.input.disabled = false;
   drawPick();
   $('#pSizes').scrollIntoView({ block: 'center' });

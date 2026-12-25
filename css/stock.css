@@ -86,7 +86,13 @@
   opacity: 0.3;
 }
 .sz.in {
-  width: 82px;
+  min-width: 82px;
+  max-width: 120px;
+}
+.sz.in b {
+  white-space: normal;
+  line-height: 1.25;
+  padding: 3px 6px;
 }
 .sz.in input {
   border: 0;

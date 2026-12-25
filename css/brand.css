@@ -1,0 +1,76 @@
+/* Nine Inches look: logo in the top bar, category tags, and the History count. */
+
+.top {
+  border-bottom: 3px solid var(--lime);
+}
+.brand-logo {
+  display: block;
+  height: 30px;
+  width: auto;
+  max-width: 52vw;
+}
+.top .who {
+  color: #d5defa;
+}
+.top button {
+  border-color: #6f86d9;
+}
+.top button:hover {
+  border-color: var(--lime);
+  color: var(--lime);
+}
+
+/* Ladies / Gents / Kids tag on a shoe */
+.pill.cat {
+  background: var(--brand);
+  color: #fff;
+  margin-bottom: 4px;
+}
+
+/* Category choice in Purchase */
+.cat-pick button[aria-pressed="true"] {
+  background: var(--brand);
+  color: #fff;
+}
+
+/* New-in-history count */
+.badge {
+  display: inline-grid;
+  place-items: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  margin-left: 6px;
+  border-radius: 10px;
+  background: var(--bad);
+  color: #fff;
+  font:
+    700 12px/1 Barlow,
+    system-ui,
+    sans-serif;
+  vertical-align: middle;
+}
+.nav button {
+  position: relative;
+}
+.nav .badge {
+  position: absolute;
+  top: 2px;
+  left: calc(50% + 6px);
+  margin: 0;
+}
+@media (min-width: 860px) {
+  .nav .badge {
+    position: static;
+    margin-left: auto;
+  }
+}
+
+/* Clean all data */
+.danger-zone {
+  border-color: #e3b3af;
+}
+.clean-list {
+  display: grid;
+  gap: 10px;
+}

@@ -1,22 +1,26 @@
-// Saving, editing and deleting purchases, with the stock change.
+// Saving and editing purchases, with the stock change. Deleting is in bin-actions.js (recycle bin).
 
 import { itemId, key, pairs, r2, rs, shoe, showDate, sizeText, stop, total } from '../core/helpers.js';
 import { D, log, stamp, tx } from '../core/database.js';
-import { S } from '../core/state.js';
 
 export async function savePurchase(ref, p) {
-  const id = itemId(p.brand, p.code, p.colour),
+  const id = itemId(p.category, p.brand, p.code, p.colour),
     qty = total(p.sizes);
   await tx(async (t) => {
     const iRef = D('items', id),
-      bRef = D('brands', key(p.brand)),
+      bRef = key(p.brand) ? D('brands', key(p.brand)) : null,
       cRef = D('colours', key(p.colour));
-    const [done, it, br, co] = await Promise.all([t.get(ref), t.get(iRef), t.get(bRef), t.get(cRef)]);
+    const [done, it, br, co] = await Promise.all([
+      t.get(ref),
+      t.get(iRef),
+      bRef ? t.get(bRef) : null,
+      t.get(cRef),
+    ]);
     if (done.exists()) return; // a retry after a slow connection never adds stock twice
-    if (p.newBrand && br.exists()) stop(`${br.data().name} already exists. Pick it from the list.`);
-    const brand = br.exists() ? br.data().name : p.brand,
+    if (p.newBrand && br?.exists()) stop(`${br.data().name} already exists. Pick it from the list.`);
+    const brand = br?.exists() ? br.data().name : p.brand,
       colour = co.exists() ? co.data().name : p.colour;
-    if (!br.exists()) t.set(bRef, { name: brand, ...stamp() });
+    if (bRef && !br.exists()) t.set(bRef, { name: brand, ...stamp() });
     if (!co.exists()) t.set(cRef, { name: colour, ...stamp() });
     if (it.exists()) {
       const d = it.data(),
@@ -25,6 +29,7 @@ export async function savePurchase(ref, p) {
       t.update(iRef, { sizes, total: d.total + qty, purchased: d.purchased + qty, lastCost: p.price });
     } else
       t.set(iRef, {
+        category: p.category,
         brand,
         brandKey: key(brand),
         code: p.code,
@@ -39,6 +44,7 @@ export async function savePurchase(ref, p) {
       });
     t.set(ref, {
       itemId: id,
+      category: p.category,
       brand,
       code: p.code,
       colour,
@@ -53,9 +59,9 @@ export async function savePurchase(ref, p) {
     log(
       t,
       'Purchase',
-      `Purchased ${pairs(qty)} of ${shoe({ brand, code: p.code, colour })} at ${rs(p.price)} each. Sizes: ${sizeText(p.sizes)}`,
+      `Purchased ${pairs(qty)} of ${shoe({ brand, code: p.code, colour, category: p.category })} at ${rs(p.price)} each. Sizes: ${sizeText(p.sizes)}`,
     );
-    if (!br.exists()) log(t, 'Purchase', `Created new brand ${brand}`);
+    if (bRef && !br.exists()) log(t, 'Purchase', `Created new brand ${brand}`);
   });
 }
 
@@ -94,36 +100,6 @@ export async function editPurchase(id, n) {
       t,
       'Edit',
       `Edited purchase of ${shoe(p)}: was ${pairs(p.qty)} at ${rs(p.price)} (${sizeText(p.sizes)}, ${showDate(p.date)}), now ${pairs(qty)} at ${rs(n.price)} (${sizeText(n.sizes)}, ${showDate(n.date)})`,
-    );
-  });
-}
-
-export async function deletePurchase(id) {
-  await tx(async (t) => {
-    const ref = D('purchases', id),
-      pd = await t.get(ref);
-    if (!pd.exists()) return;
-    const p = pd.data(),
-      iRef = D('items', p.itemId),
-      d = (await t.get(iRef)).data(),
-      sizes = { ...d.sizes };
-    for (const s in p.sizes) {
-      sizes[s] = (sizes[s] || 0) - p.sizes[s];
-      if (sizes[s] < 0) stop(`Can't delete: some size ${s} pairs from this purchase are already sold.`);
-    }
-    const purchased = d.purchased - p.qty;
-    if (purchased === 0) {
-      // nothing left of this shoe: clear it, and its brand if unused (fixes spelling mistakes)
-      t.delete(iRef);
-      const others = S.items.filter((i) => i.id !== p.itemId);
-      if (!others.some((i) => i.brandKey === d.brandKey)) t.delete(D('brands', d.brandKey));
-      if (!others.some((i) => i.colourKey === d.colourKey)) t.delete(D('colours', d.colourKey));
-    } else t.update(iRef, { sizes, purchased, total: d.total - p.qty });
-    t.delete(ref);
-    log(
-      t,
-      'Delete',
-      `Deleted purchase of ${pairs(p.qty)} of ${shoe(p)} at ${rs(p.price)}, dated ${showDate(p.date)}`,
     );
   });
 }

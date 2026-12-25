@@ -8,7 +8,7 @@
   align-items: center;
   gap: 12px;
   padding: 10px 16px;
-  background: var(--ink);
+  background: var(--brand);
   color: #fff;
 }
 .top b {
@@ -59,9 +59,9 @@
   justify-items: center;
   gap: 2px;
 }
-.nav button[aria-current='page'] {
-  color: var(--ink);
-  border-top-color: var(--tag);
+.nav button[aria-current="page"] {
+  color: var(--brand);
+  border-top-color: var(--brand);
 }
 .nav svg {
   width: 22px;
@@ -119,8 +119,8 @@ main {
     border-top: 0;
     border-left: 4px solid transparent;
   }
-  .nav button[aria-current='page'] {
-    border-left-color: var(--tag);
+  .nav button[aria-current="page"] {
+    border-left-color: var(--brand);
     background: var(--bg);
   }
   main {

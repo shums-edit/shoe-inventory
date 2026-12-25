@@ -43,6 +43,7 @@ service cloud.firestore {
       allow read: if isStaff();
       allow create: if isAdmin() || (isStaff() && request.resource.data.next == 2);
       allow update: if isAdmin() || (isStaff() && request.resource.data.next == resource.data.next + 1);
+      allow delete: if isOwner();
     }
 
     // ---- brand and colour lists ----
@@ -67,30 +68,37 @@ service cloud.firestore {
       allow update: if isStaff()
         && request.resource.data.total == request.resource.data.purchased - request.resource.data.sold
         && request.resource.data.total >= 0
-        && (isAdmin() || (request.resource.data.purchased >= resource.data.purchased
-                          && request.resource.data.sold >= resource.data.sold));
+        && (isAdmin()
+            || (request.resource.data.purchased >= resource.data.purchased
+                && request.resource.data.sold >= resource.data.sold)
+            // stock may go down only when a purchase or bill is moved to the recycle bin in the same save
+            || (existsAfter(/databases/$(database)/documents/bin/$(request.resource.data.lastBin))
+                && !exists(/databases/$(database)/documents/bin/$(request.resource.data.lastBin))));
       allow delete: if isAdmin();
     }
 
-    // ---- purchases: staff add, only admin edits or deletes ----
+    // ---- purchases: staff add, only admin edits; deleting moves it to the recycle bin ----
     match /purchases/{id} {
       allow read: if isStaff();
-      allow create: if isStaff()
+      allow create: if isAdmin() || (isStaff()
         && request.resource.data.by == request.auth.uid
-        && request.resource.data.qty > 0;
-      allow update, delete: if isAdmin();
+        && request.resource.data.qty > 0);
+      allow update: if isAdmin();
+      allow delete: if isOwner() || (isStaff()
+        && existsAfter(/databases/$(database)/documents/bin/$('p_' + id))
+        && !exists(/databases/$(database)/documents/bin/$('p_' + id)));
     }
 
     // ---- bills: staff create and add payments, only admin cancels or returns ----
     match /sales/{id} {
       allow read: if isStaff();
-      allow create: if isStaff()
+      allow create: if isAdmin() || (isStaff()
         && request.resource.data.by == request.auth.uid
         && request.resource.data.status == 'active'
         && request.resource.data.qty > 0
         && request.resource.data.paid >= 0
         && request.resource.data.paid <= request.resource.data.net
-        && request.resource.data.discount >= 0;
+        && request.resource.data.discount >= 0);
       allow update: if isAdmin() || (isStaff()
         && resource.data.status == 'active'
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['payments', 'paid', 'due', 'refund'])
@@ -98,11 +106,29 @@ service cloud.firestore {
         && request.resource.data.paid <= resource.data.net
         && request.resource.data.due < resource.data.due
         && request.resource.data.due >= 0);
-      // Bills are never deleted, only cancelled, so bill numbers have no gaps.
+      // Deleting a bill moves it to the recycle bin. Its bill number is never used again.
+      allow delete: if isOwner() || (isStaff()
+        && existsAfter(/databases/$(database)/documents/bin/$('b_' + id))
+        && !exists(/databases/$(database)/documents/bin/$('b_' + id)));
     }
 
     match /clients/{id} {
       allow read, create, update: if isStaff();
+      allow delete: if isOwner();
+    }
+
+    // ---- recycle bin: anyone can put things in, only admins see, restore or empty it ----
+    match /bin/{id} {
+      allow read: if isAdmin();
+      allow create: if isStaff()
+        && request.resource.data.deletedBy == request.auth.uid
+        && request.resource.data.deletedAt == request.time;
+      allow delete: if isAdmin();
+    }
+
+    // ---- when each admin last opened History (for the new-actions count) ----
+    match /seen/{uid} {
+      allow read, write: if isAdmin() && request.auth.uid == uid;
     }
 
     // ---- history delete password ----
@@ -125,9 +151,9 @@ service cloud.firestore {
     // Deleting needs the password, checked by Firebase in the same save.
     match /history/{id} {
       allow read: if isAdmin();
-      allow delete: if isAdmin()
+      allow delete: if isOwner() || (isAdmin()
         && getAfter(/databases/$(database)/documents/deleteRequests/$(request.auth.uid)).data.at == request.time
-        && exists(/databases/$(database)/documents/deleteKeys/$(getAfter(/databases/$(database)/documents/deleteRequests/$(request.auth.uid)).data.key));
+        && exists(/databases/$(database)/documents/deleteKeys/$(getAfter(/databases/$(database)/documents/deleteRequests/$(request.auth.uid)).data.key)));
       allow create: if isStaff()
         && request.resource.data.by == request.auth.uid
         && request.resource.data.at == request.time;

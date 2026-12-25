@@ -1,7 +1,6 @@
 // The row of size boxes used in Purchase and Sale.
 
-import { $, $$, esc, sizeKey } from '../core/helpers.js';
-import { openDlg } from './dialog.js';
+import { $$, esc } from '../core/helpers.js';
 
 export function sizeInputs(sizes, vals, stock) {
   return sizes
@@ -18,22 +17,3 @@ export const readSizes = (r) =>
       .map((i) => [i.dataset.size, +i.value || 0])
       .filter((x) => x[1] > 0),
   );
-
-export function addSizeDlg(have, done) {
-  openDlg(
-    `<h2>Add a size</h2><form><label class="f"><span>Size</span><input name="n" maxlength="8" required placeholder="For example 5.5 or 42"></label><div class="err" role="alert"></div><div class="actions"><button class="btn go">Add size</button></div></form>`,
-    (d) => {
-      const f = $('form', d);
-      f.n.focus();
-      f.onsubmit = (e) => {
-        e.preventDefault();
-        const s = sizeKey(f.n.value);
-        const er = $('.err', d);
-        if (!/^[A-Z0-9][A-Z0-9 .\/-]*$/.test(s)) return (er.textContent = 'Use letters and numbers only.');
-        if (have.includes(s)) return (er.textContent = 'This size is already shown.');
-        d.close();
-        done(s);
-      };
-    },
-  );
-}

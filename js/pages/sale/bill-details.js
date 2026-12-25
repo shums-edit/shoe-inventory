@@ -13,6 +13,7 @@ import { billPdf, pdfName } from '../../bill-pdf/bill-pdf.js';
 import { payDlg } from './payment.js';
 import { returnDlg } from './return-shoes.js';
 import { discountDlg } from './edit-discount.js';
+import { binBill } from '../../data/bin-actions.js';
 
 export function billDlg(id) {
   const d = openDlg('<div class="body">Loading…</div>');
@@ -34,7 +35,7 @@ export function billDlg(id) {
       <div class="sum">${x ? `<span>Bill was</span><span class="right num">${rs(b.gross)}</span>` : sumRows(b.lines, b.gst, m, b.discountNote) + `<b>Bill total</b><b class="right num big">${rs(b.net)}</b>`}<span>Paid</span><span class="right num">${rs(b.paid)}</span>${b.refund > 0 ? `<b class="bad">To refund to client</b><b class="right num bad">${rs(b.refund)}</b>` : `<b>Balance due</b><b class="right num">${rs(b.due)}</b>`}</div>
       ${b.payments.length ? `<p style="margin-top:14px;font-weight:700">Payments</p>${b.payments.map((p) => `<div class="row small" style="justify-content:space-between"><span>${showDate(p.date)}, ${p.amount < 0 ? 'refund, ' : ''}${esc(p.mode)}, by ${esc(p.byName)}</span><span class="num">${rs(p.amount)}</span></div>`).join('')}` : ''}
       <div class="actions"><button class="btn go" data-a="share">Share on WhatsApp</button><button class="btn" data-a="print">Print</button><button class="btn" data-a="pdf">Download PDF</button></div>
-      <div class="actions">${b.due > 0 ? '<button class="btn" data-a="pay">Add payment</button>' : ''}${isAdmin() ? `${b.refund > 0 ? '<button class="btn" data-a="refund">Record refund</button>' : ''}${!x ? `<button class="btn" data-a="disc">${b.discount ? 'Change discount' : 'Add discount'}</button>` : ''}${!x && b.net > 0 ? '<button class="btn" data-a="ret">Return shoes</button>' : ''}${!x ? '<button class="btn danger" data-a="cancel">Cancel bill</button>' : ''}` : ''}</div>`;
+      <div class="actions">${b.due > 0 ? '<button class="btn" data-a="pay">Add payment</button>' : ''}${isAdmin() ? `${b.refund > 0 ? '<button class="btn" data-a="refund">Record refund</button>' : ''}${!x ? `<button class="btn" data-a="disc">${b.discount ? 'Change discount' : 'Add discount'}</button>` : ''}${!x && b.net > 0 ? '<button class="btn" data-a="ret">Return shoes</button>' : ''}${!x ? '<button class="btn danger" data-a="cancel">Cancel bill</button>' : ''}` : ''}<button class="btn danger" data-a="del">Delete bill</button></div>`;
     const act = {
       share: () => shareBill(b),
       print: () => printBill(b),
@@ -43,6 +44,22 @@ export function billDlg(id) {
       refund: () => payDlg(b, true),
       ret: () => returnDlg(b),
       disc: () => discountDlg(b),
+      del: async (btn) => {
+        const n = x ? 0 : b.lines.reduce((a, l) => a + l.qty - total(l.ret), 0);
+        if (
+          await confirmDlg(
+            `Delete bill ${b.billNo}?`,
+            `The bill moves to the recycle bin, where an admin can restore it.${n ? ` ${pairs(n)} will go back to the inventory.` : ''} The bill number ${esc(b.billNo)} will not be used again.`,
+            'Delete bill',
+            true,
+          )
+        )
+          busy(btn, async () => {
+            await binBill(b.id);
+            d.close();
+            toast('Bill moved to the recycle bin. Stock updated.');
+          });
+      },
       cancel: async (btn) => {
         const n = b.lines.reduce((a, l) => a + l.qty - total(l.ret), 0);
         if (

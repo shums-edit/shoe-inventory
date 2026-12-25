@@ -1,7 +1,22 @@
 // The design of the printed bill.
 
 import { nf2, r2, showDate, sizeText, stop, total } from '../core/helpers.js';
-import { S } from '../core/state.js';
+import { S, shopName } from '../core/state.js';
+
+// The logo is loaded once when the app opens, so bills can be made straight away.
+let logo = null;
+fetch(new URL('../../assets/logo-band.jpg', import.meta.url))
+  .then((r) => (r.ok ? r.blob() : null))
+  .then(
+    (b) =>
+      b &&
+      new Promise((ok) => {
+        const f = new FileReader();
+        f.onload = () => ok((logo = f.result));
+        f.readAsDataURL(b);
+      }),
+  )
+  .catch(() => {});
 import { billMath } from '../data/bill-actions.js';
 
 export const pdfName = (b) => `Bill ${b.billNo} ${b.client.name}`.replace(/[^\w .-]+/g, '-') + '.pdf';
@@ -15,18 +30,24 @@ export function billPdf(b) {
     R = W - 14,
     INK = [20, 38, 61],
     money = (n) => (n < 0 ? '-' : '') + nf2.format(Math.abs(n));
-  let y = 18;
+  let y = 14;
   const x = b.status === 'cancelled',
     m = billMath(b.lines, b.gst, b.discount);
+  if (logo) {
+    p.addImage(logo, 'JPEG', 14, 10, 66, 13.9);
+    y = 31;
+  }
   p.setTextColor(...INK)
     .setFont('helvetica', 'bold')
-    .setFontSize(18);
-  const name = p.splitTextToSize(s.shopName || 'Shoe shop', 115);
-  p.text(name, 14, y);
-  p.setFontSize(13).text(b.gst.on ? 'TAX INVOICE' : 'BILL', R, y, { align: 'right' });
+    .setFontSize(13);
+  p.text(b.gst.on ? 'TAX INVOICE' : 'BILL', R, 15, { align: 'right' });
   p.setFont('helvetica', 'normal').setFontSize(10);
-  p.text([`No: ${b.billNo}`, `Date: ${showDate(b.date)}`], R, y + 7, { align: 'right' });
-  y += name.length * 7;
+  p.text([`No: ${b.billNo}`, `Date: ${showDate(b.date)}`], R, 21, { align: 'right' });
+  p.setFont('helvetica', 'bold').setFontSize(logo ? 12 : 18);
+  const name = p.splitTextToSize(shopName(), 115);
+  p.text(name, 14, y);
+  p.setFont('helvetica', 'normal').setFontSize(10);
+  y += name.length * (logo ? 5.5 : 7);
   for (const t of [
     s.address,
     s.phone && `Phone: ${s.phone}`,
@@ -36,7 +57,7 @@ export function billPdf(b) {
     p.text(l, 14, y);
     y += l.length * 5;
   }
-  y = Math.max(y, 34);
+  y = Math.max(y, logo ? 40 : 34);
   p.setDrawColor(150).line(14, y, R, y);
   y += 7;
   p.setFont('helvetica', 'bold').text('Bill to', 14, y);
@@ -57,23 +78,24 @@ export function billPdf(b) {
     startY: y + 2,
     theme: 'grid',
     styles: { fontSize: 9.5, cellPadding: 2.2, textColor: INK, lineColor: [190, 200, 212] },
-    headStyles: { fillColor: INK, textColor: 255 },
+    headStyles: { fillColor: [2, 41, 168], textColor: 255 },
     margin: { left: 14, right: 14 },
     columnStyles: {
-      0: { cellWidth: 9 },
-      3: { halign: 'right' },
-      4: { halign: 'right' },
-      5: { halign: 'right' },
+      0: { cellWidth: 8 },
+      2: { cellWidth: 22 },
+      4: { halign: 'right', cellWidth: 14 },
+      5: { halign: 'right', cellWidth: 22 },
+      6: { halign: 'right', cellWidth: 26 },
     },
     didParseCell: (d) => {
-      if (d.section === 'head' && d.column.index > 2) d.cell.styles.halign = 'right';
+      if (d.section === 'head' && d.column.index > 3) d.cell.styles.halign = 'right';
     },
-    head: [['#', 'Shoe', 'Size x pairs', 'Pairs', 'Rate (Rs.)', 'Amount (Rs.)']],
+    head: [['#', 'Shoe', 'Code', 'Size: pairs', 'Pairs', 'Rate (Rs.)', 'Amount (Rs.)']],
     body: b.lines.map((l, i) => [
       i + 1,
-      `${l.brand}\n${l.colour}${l.code ? ', code ' + l.code : ''}${b.gst.on && s.hsn ? '\nHSN ' + s.hsn : ''}`,
-      sizeText(l.sizes).replaceAll('×', ' x ') +
-        (total(l.ret) ? `\nReturned: ${sizeText(l.ret).replaceAll('×', ' x ')}` : ''),
+      `${l.brand || '-'}\n${l.colour}${l.category ? ', ' + l.category : ''}${b.gst.on && s.hsn ? '\nHSN ' + s.hsn : ''}`,
+      l.code || '',
+      sizeText(l.sizes) + (total(l.ret) ? `\nReturned: ${sizeText(l.ret)}` : ''),
       l.qty - total(l.ret),
       money(l.rate),
       money(r2((l.qty - total(l.ret)) * l.rate)),

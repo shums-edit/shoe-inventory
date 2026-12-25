@@ -6,7 +6,7 @@ import { $, esc } from '../core/helpers.js';
 import { auth, sendPasswordResetEmail, signInWithEmailAndPassword } from '../../firebase/firebase.js';
 
 export function loginView(msg = '') {
-  root.innerHTML = `<div class="login"><div class="panel"><h1>Shoe Inventory</h1><p class="muted">Sign in to continue</p>
+  root.innerHTML = `<div class="login"><div class="panel"><div class="login-brand"><img src="assets/logo.png" alt="Nine Inches" width="745" height="140"></div><p class="muted">Sign in to continue</p>
     <form><label class="f"><span>Email</span><input type="email" name="email" autocomplete="username" required></label>
     <label class="f"><span>Password</span>${pwField('pass', 'current-password')}</label>
     <div class="err" role="alert">${esc(msg)}</div><button class="btn go wide">Sign in</button>

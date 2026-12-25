@@ -8,7 +8,7 @@ import { HIDDEN_LOGINS } from '../config/hidden-logins.js';
 import { toCsv } from './csv.js';
 
 const all = async (name, field) => (await getDocs(query(C(name), orderBy(field)))).docs.map((d) => d.data());
-const text = (o) => sizeText(o || {}).replaceAll('×', ' x ');
+const text = (o) => sizeText(o || {});
 
 export async function downloadBackup() {
   if (!window.JSZip) stop('The zip tool has not loaded yet. Check the internet and try again.');
@@ -26,6 +26,7 @@ export async function downloadBackup() {
     'inventory.csv',
     toCsv(
       [
+        'Category',
         'Brand',
         'Code',
         'Colour',
@@ -36,11 +37,14 @@ export async function downloadBackup() {
         ...sizes.map((s) => 'Size ' + s),
       ],
       items
+        .filter((i) => i.purchased > 0)
         .sort(
           (a, b) =>
-            a.brand.localeCompare(b.brand, 'en', { numeric: true }) || a.colour.localeCompare(b.colour),
+            (a.brand || '').localeCompare(b.brand || '', 'en', { numeric: true }) ||
+            a.colour.localeCompare(b.colour),
         )
         .map((i) => [
+          i.category || '',
           i.brand,
           i.code,
           i.colour,
@@ -128,6 +132,7 @@ export async function downloadBackup() {
     toCsv(
       [
         'Purchase date',
+        'Category',
         'Brand',
         'Code',
         'Colour',
@@ -141,6 +146,7 @@ export async function downloadBackup() {
       ],
       purchases.map((p) => [
         showDate(p.date),
+        p.category || '',
         p.brand,
         p.code,
         p.colour,

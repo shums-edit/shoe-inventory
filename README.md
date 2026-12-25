@@ -1,4 +1,4 @@
-# Shoe Inventory
+# Nine Inches: shoe inventory and billing
 
 ## Setup
 
@@ -25,6 +25,8 @@ The app must run from a web address (GitHub Pages or VS Code Live Server). Openi
 | `css/pick-list.css` | Search box with suggestions. |
 | `css/stock.css` | Inventory cards and size boxes. |
 | `css/lists.css` | Record lists, totals and empty-page notes. |
+| `css/brand.css` | Nine Inches look: logo in the top bar, category tags, History count. |
+| `assets/` | Logo images (top bar, sign-in page, bill PDF, browser icon). |
 | `css/dialogs.css` | Dialog windows, pop-up messages and the sign-in page. |
 | `js/core/state.js` | What the app remembers while it is open: who is signed in, settings, live stock. |
 | `js/core/helpers.js` | Small helpers: rupee and date formatting, name matching, sizes. |
@@ -57,6 +59,11 @@ The app must run from a web address (GitHub Pages or VS Code Live Server). Openi
 | `js/pages/admin/admin.js` | Admin page: chooses between Money, History, Staff and Settings. |
 | `js/pages/admin/money.js` | Money tab: invested, sold, received, due. |
 | `js/pages/admin/history.js` | History tab. |
+| `js/data/bin-actions.js` | Recycle bin: moving deleted purchases and bills there, restoring, deleting for good. |
+| `js/pages/admin/recycle-bin.js` | Recycle bin tab (admins). |
+| `js/data/clean-actions.js` | Clean all data (owner only). |
+| `js/components/type-confirm.js` | The box where CLEAN ALL DATA must be typed. |
+| `js/data/history-badge.js` | The red count of new History actions on Admin. |
 | `js/core/password.js` | Scrambles the 10-digit history delete password. |
 | `js/data/security-actions.js` | Setting the delete password (owner only). |
 | `js/data/history-actions.js` | Deleting history records with the password. |

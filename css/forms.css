@@ -12,12 +12,12 @@
   border-color: var(--ink2);
 }
 .btn.go {
-  background: var(--go);
-  border-color: var(--go);
+  background: var(--brand);
+  border-color: var(--brand);
   color: #fff;
 }
 .btn.go:hover {
-  background: #08543f;
+  background: var(--brand-dark);
 }
 .btn.danger {
   color: var(--bad);
@@ -85,7 +85,7 @@
   font-weight: 500;
   color: var(--ink2);
 }
-input:not([type='checkbox']),
+input:not([type="checkbox"]),
 select,
 textarea {
   width: 100%;
@@ -100,7 +100,7 @@ input:disabled {
   background: var(--soft);
   color: var(--ink2);
 }
-input[aria-invalid='true'] {
+input[aria-invalid="true"] {
   border-color: var(--bad);
   background: var(--bad-soft);
 }
@@ -144,7 +144,7 @@ input[aria-invalid='true'] {
 .pw .slash {
   opacity: 0;
 }
-.pw button[aria-pressed='true'] .slash {
+.pw button[aria-pressed="true"] .slash {
   opacity: 1;
 }
 .check {
@@ -177,7 +177,7 @@ input[aria-invalid='true'] {
   color: var(--ink2);
   white-space: nowrap;
 }
-.seg button[aria-pressed='true'] {
+.seg button[aria-pressed="true"] {
   background: #fff;
   color: var(--ink);
   box-shadow: 0 1px 2px #14263d2e;

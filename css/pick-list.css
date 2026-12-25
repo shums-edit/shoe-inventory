@@ -39,13 +39,13 @@
 .opt:hover {
   background: var(--soft);
 }
-.opt[aria-disabled='true'] {
+.opt[aria-disabled="true"] {
   opacity: 0.45;
   cursor: not-allowed;
   background: none;
   text-decoration: line-through;
 }
-.opt[aria-disabled='true'] small {
+.opt[aria-disabled="true"] small {
   text-decoration: none;
   display: inline-block;
 }

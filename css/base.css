@@ -11,12 +11,16 @@
   --go: #0a6a50;
   --go-soft: #dff1ea;
   --tag: #f2b705;
+  /* Nine Inches brand colours, taken from the logo */
+  --brand: #0229a8;
+  --brand-dark: #021b80;
+  --lime: #8cfa1f;
   --low: #8a5200;
   --low-soft: #fff0cc;
   --bad: #b3261e;
   --bad-soft: #fce8e6;
   --r: 8px;
-  --cond: 'Barlow Condensed', 'Arial Narrow', sans-serif;
+  --cond: "Barlow Condensed", "Arial Narrow", sans-serif;
 }
 * {
   box-sizing: border-box;

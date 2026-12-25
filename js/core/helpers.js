@@ -34,14 +34,13 @@ export const key = (s) =>
     .replace(/[^\p{L}\p{N}.+]/gu, '')
     .replace(/^\.+|\.+$/g, '');
 
-export const itemId = (b, c, l) => `${key(b)}~${key(c) || '-'}~${key(l)}`;
+// One stock record per category + brand + code + colour. Brand and code may be empty.
+export const itemId = (cat, b, c, l) => `${key(cat) || '-'}~${key(b) || '-'}~${key(c) || '-'}~${key(l)}`;
 
 export const plain = (s) => /^[\x20-\x7e\xa0-\xff]*$/.test(s);
 
-export const sizeKey = (s) => {
-  s = clean(s).toUpperCase();
-  return /^\d+(\.\d+)?$/.test(s) ? String(Number(s)) : s;
-};
+// Sizes are labels written by the admin, like "6 to 10", "1/4" or "Oversize".
+export const sizeKey = (s) => clean(s);
 
 export const sortSizes = (a) =>
   [...a].sort((x, y) => parseFloat(x) - parseFloat(y) || String(x).localeCompare(y, 'en', { numeric: true }));
@@ -60,24 +59,24 @@ export const showDate = (s) =>
 
 export const showTime = (t) =>
   t?.toDate
-    ? t
-        .toDate()
-        .toLocaleString('en-IN', {
-          day: '2-digit',
-          month: 'short',
-          year: 'numeric',
-          hour: 'numeric',
-          minute: '2-digit',
-        })
+    ? t.toDate().toLocaleString('en-IN', {
+        day: '2-digit',
+        month: 'short',
+        year: 'numeric',
+        hour: 'numeric',
+        minute: '2-digit',
+      })
     : '';
 
 export const sizeText = (o) =>
   sortSizes(Object.keys(o))
     .filter((s) => o[s] > 0)
-    .map((s) => `${s}×${o[s]}`)
+    .map((s) => `${s}: ${o[s]}`)
     .join(', ');
 
-export const shoe = (i) => `${i.brand}${i.code ? ' (' + i.code + ')' : ''}, ${i.colour}`;
+// How a shoe is named on screen: brand (or code when there is no brand), colour and category.
+export const shoe = (i) =>
+  `${i.brand || (i.code ? 'Code ' + i.code : 'No brand')}${i.brand && i.code ? ' (' + i.code + ')' : ''}, ${i.colour}${i.category ? ' · ' + i.category : ''}`;
 
 export class Stop extends Error {}
 

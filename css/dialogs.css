@@ -63,13 +63,31 @@ dialog::backdrop {
   display: grid;
   place-items: center;
   padding: 20px;
-  background: var(--ink);
+  background: radial-gradient(
+    ellipse at center,
+    #0434c4 0%,
+    var(--brand) 55%,
+    var(--brand-dark) 100%
+  );
 }
 .login .panel {
   width: min(410px, 100%);
-  padding: 24px;
+  padding: 0 24px 24px;
   margin: 0;
-  border-top: 8px solid var(--tag);
+  overflow: hidden;
+  border: 0;
+  box-shadow: 0 20px 60px #00104d80;
+}
+.login-brand {
+  background: var(--brand);
+  margin: 0 -24px 18px;
+  padding: 22px 24px 18px;
+  border-bottom: 4px solid var(--lime);
+}
+.login-brand img {
+  display: block;
+  width: 100%;
+  height: auto;
 }
 .login form {
   display: grid;

@@ -2,6 +2,7 @@
 
 import { friendly, root, toast } from '../components/messages.js';
 import { DEFAULTS, S, isAdmin } from '../core/state.js';
+import { drawBadge, startBadge } from '../data/history-badge.js';
 import { auth, onSnapshot, signOut } from '../../firebase/firebase.js';
 import { C, D } from '../core/database.js';
 import { $, $$, esc } from '../core/helpers.js';
@@ -35,14 +36,13 @@ export function startApp() {
       D('settings', 'main'),
       (s) => {
         S.settings = { ...DEFAULTS, ...(s.data() || {}) };
-        const b = $('.top b');
-        if (b) b.textContent = S.settings.shopName || 'Shoe Inventory';
         changed('settings');
       },
       bad,
     ),
   );
   shell();
+  startBadge();
 }
 
 // Live updates refresh stock numbers but never disturb a form someone is typing in.
@@ -66,7 +66,7 @@ export function shell() {
     ['sale', 'Sale'],
     ...(isAdmin() ? [['admin', 'Admin']] : []),
   ];
-  root.innerHTML = `<div class="shell"><header class="top"><b>${esc(S.settings.shopName || 'Shoe Inventory')}</b><span class="who">${esc(S.me.name)}</span><button data-out>Sign out</button></header>
+  root.innerHTML = `<div class="shell"><header class="top"><img class="brand-logo" src="assets/logo.png" alt="Nine Inches" width="745" height="140"><span class="who">${esc(S.me.name)}</span><button data-out>Sign out</button></header>
     <div class="offline" ${navigator.onLine ? 'hidden' : ''}>No internet. You can look, but nothing can be saved.</div>
     <nav class="nav" aria-label="Main">${tabs.map(([k, n]) => `<button data-go="${k}"><svg viewBox="0 0 24 24" aria-hidden="true">${ICON[k]}</svg>${n}</button>`).join('')}</nav><main></main></div>`;
   $('[data-out]').onclick = async () => {
@@ -79,6 +79,7 @@ export function shell() {
   };
   $$('[data-go]').forEach((b) => (b.onclick = () => go(b.dataset.go)));
   go(isAdmin() || S.view !== 'admin' ? S.view : 'inventory');
+  drawBadge();
 }
 
 addEventListener('online', () => {
