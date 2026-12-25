@@ -30,6 +30,7 @@ import { go } from '../layout.js';
 import { limit, onSnapshot, orderBy, query } from '../../../firebase/firebase.js';
 import { editPurchaseDlg } from './edit-purchase.js';
 import { confirmDlg } from '../../components/dialog.js';
+import { groupLabel, mfrByCode, mfrCodeOf, validCode } from '../../core/manufacturer.js';
 
 export let buy;
 
@@ -39,8 +40,10 @@ export function purchaseView(m) {
     <div class="f" style="margin-bottom:14px"><span>Category</span><div class="seg cat-pick" id="bCat" style="margin:0">${CATEGORIES.map((c) => `<button type="button" data-cat="${c}" aria-pressed="false">${c}</button>`).join('')}</div></div>
     <div class="grid"><div class="f"><span>Brand <i>(optional)</i></span><div id="bBrand" data-label="Brand"></div></div>
     <div class="f"><span>Colour</span><div id="bColour" data-label="Colour"></div></div>
-    <label class="f"><span>Code <i>(optional)</i></span><input name="code" maxlength="30" list="codes" autocomplete="off"><datalist id="codes"></datalist></label>
+    <label class="f"><span>Code <i>(optional, like 111-429)</i></span><input name="code" maxlength="30" list="codes" autocomplete="off" placeholder="111-429"><datalist id="codes"></datalist></label>
+    <label class="f"><span>Manufacturer name <i>(optional)</i></span><input name="mfr" maxlength="60" list="mfrs" autocomplete="off"><datalist id="mfrs"></datalist><small class="small muted" id="mfrNote" style="display:block;margin-top:3px"></small></label>
     <label class="f"><span>Price per pair (₹)</span><input name="price" data-money inputmode="decimal" autocomplete="off"></label>
+    <label class="f"><span>Selling price per pair (₹) <i>(optional)</i></span><input name="sell" data-money inputmode="decimal" autocomplete="off"></label>
     <label class="f"><span>Purchase date</span><input name="date" type="date" value="${today()}" max="${today()}"></label>
     <label class="f"><span>Bought from or note <i>(optional)</i></span><input name="note" maxlength="100" placeholder="For example: own factory"></label></div>
     <p class="small muted" style="margin-top:8px">Enter a brand or a code (or both), so each shoe can be told apart.</p>
@@ -117,9 +120,30 @@ export function purchaseView(m) {
       named = codes.filter(Boolean);
     $('#codes').innerHTML = named.map((c) => `<option value="${esc(c)}">`).join('');
     if (fresh) f.code.value = codes.length === 1 ? codes[0] : '';
+    lockMfr();
     purchaseStockChanged();
   };
-  f.code.oninput = purchaseStockChanged;
+  $('#mfrs').innerHTML = [...new Set(S.manufacturers.map((m) => m.name).filter(Boolean))]
+    .map((n) => `<option value="${esc(n)}">`)
+    .join('');
+  // One manufacturer code, one manufacturer: a saved name fills in and is locked.
+  const lockMfr = () => {
+    const code = mfrCodeOf(f.code.value),
+      saved = mfrByCode(code);
+    if (saved?.name) {
+      f.mfr.value = saved.name;
+      f.mfr.disabled = true;
+      $('#mfrNote').textContent = `Saved for manufacturer code ${saved.code}`;
+    } else {
+      if (f.mfr.disabled) f.mfr.value = '';
+      f.mfr.disabled = false;
+      $('#mfrNote').textContent = code ? `New manufacturer code ${code}` : '';
+    }
+  };
+  f.code.oninput = () => {
+    lockMfr();
+    purchaseStockChanged();
+  };
   $$('#bCat [data-cat]').forEach(
     (b) =>
       (b.onclick = () => {
@@ -136,6 +160,8 @@ export function purchaseView(m) {
     const err = $('#bErr'),
       sizes = readSizes($('#bSizes')),
       price = r2(+f.price.value || 0),
+      sell = r2(+f.sell.value || 0),
+      mfr = clean(f.mfr.value),
       code = clean(f.code.value);
     err.textContent = !buy.category
       ? 'Choose Ladies, Gents or Kids.'
@@ -143,10 +169,10 @@ export function purchaseView(m) {
         ? 'Enter a brand or a code, so this shoe can be told apart.'
         : !buy.colour
           ? 'Pick a colour, or create a new one.'
-          : code && !key(code)
-            ? 'Code needs letters or numbers.'
-            : !plain(code + f.note.value)
-              ? 'Use English letters in the code and note.'
+          : code && !validCode(code)
+            ? 'Enter a valid code with a hyphen, like 111-429 or SD-12.'
+            : !plain(code + f.note.value + mfr)
+              ? 'Use English letters in the code, manufacturer and note.'
               : !(price > 0)
                 ? 'Enter the price per pair.'
                 : !f.date.value
@@ -164,6 +190,9 @@ export function purchaseView(m) {
         newBrand: buy.newBrand,
         colour: buy.colour,
         code,
+        mfrCode: mfrCodeOf(code),
+        manufacturer: mfr,
+        sellPrice: sell,
         price,
         date: f.date.value,
         note: clean(f.note.value),
@@ -188,7 +217,7 @@ export function purchaseView(m) {
               .map((d) => {
                 const p = d.data();
                 return `<div class="li"><b>${esc(shoe(p))}</b><span class="side num">+${pairs(p.qty)}</span>
-      <span class="small muted">Sizes ${esc(sizeText(p.sizes))}</span><span class="small num right">${rs(p.price)} each<br>${rs(p.amount)}</span>
+      <span class="small muted">Sizes ${esc(sizeText(p.sizes))}${p.mfrCode || p.manufacturer ? `<br>${esc(groupLabel(p))}` : ''}</span><span class="small num right">${rs(p.price)} each<br>${rs(p.amount)}${p.sellPrice ? `<br>Sell ${rs(p.sellPrice)}` : ''}</span>
       <span class="small muted full">${showDate(p.date)}, by ${esc(p.byName)}${p.note ? ' · ' + esc(p.note) : ''}</span><div class="row full">${isAdmin() ? `<button class="btn sm" data-edit="${d.id}">Edit</button>` : ''}<button class="btn sm danger" data-del="${d.id}">Delete</button></div></div>`;
               })
               .join(

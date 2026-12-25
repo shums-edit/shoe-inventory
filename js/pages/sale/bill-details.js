@@ -4,7 +4,7 @@ import { confirmDlg, openDlg } from '../../components/dialog.js';
 import { onSnapshot } from '../../../firebase/firebase.js';
 import { D } from '../../core/database.js';
 import { busy, friendly, toast } from '../../components/messages.js';
-import { billMath, putBack } from '../../data/bill-actions.js';
+import { billMath, discOf, putBack } from '../../data/bill-actions.js';
 import { $, $$, esc, pairs, r2, rs, shoe, showDate, sizeText, total } from '../../core/helpers.js';
 import { sumRows } from './new-bill.js';
 import { isAdmin } from '../../core/state.js';
@@ -28,14 +28,14 @@ export function billDlg(id) {
   d.addEventListener('close', off);
   function draw(b) {
     const x = b.status === 'cancelled',
-      m = billMath(b.lines, b.gst, b.discount);
+      m = billMath(b.lines, b.gst, discOf(b));
     $('.body', d).innerHTML =
       `<h2>Bill ${esc(b.billNo)} ${x ? '<span class="pill bad">Cancelled</span>' : ''}</h2><p><b>${esc(b.client.name)}</b>${b.client.phone ? ' · ' + esc(b.client.phone) : ''}</p><p class="muted small">${showDate(b.date)}, made by ${esc(b.byName)}${x ? `. Cancelled by ${esc(b.cancelledBy)}` : ''}</p>
       <div style="margin:12px 0">${b.lines.map((l) => `<div class="li" style="padding-inline:0"><b>${esc(shoe(l))}</b><span class="side num">${rs(r2(l.qty * l.rate))}</span><span class="small muted">Sizes ${esc(sizeText(l.sizes))}</span><span class="small muted num right">${pairs(l.qty)} at ${rs(l.rate)}</span>${total(l.ret) ? `<span class="small bad full">Returned: ${esc(sizeText(l.ret))}</span>` : ''}</div>`).join('')}</div>
-      <div class="sum">${x ? `<span>Bill was</span><span class="right num">${rs(b.gross)}</span>` : sumRows(b.lines, b.gst, m, b.discountNote) + `<b>Bill total</b><b class="right num big">${rs(b.net)}</b>`}<span>Paid</span><span class="right num">${rs(b.paid)}</span>${b.refund > 0 ? `<b class="bad">To refund to client</b><b class="right num bad">${rs(b.refund)}</b>` : `<b>Balance due</b><b class="right num">${rs(b.due)}</b>`}</div>
+      <div class="sum">${x ? `<span>Bill was</span><span class="right num">${rs(b.gross)}</span>` : sumRows(b.lines, b.gst, m) + `<b>Bill total</b><b class="right num big">${rs(b.net)}</b>`}<span>Paid</span><span class="right num">${rs(b.paid)}</span>${b.refund > 0 ? `<b class="bad">To refund to client</b><b class="right num bad">${rs(b.refund)}</b>` : `<b>Balance due</b><b class="right num">${rs(b.due)}</b>`}</div>
       ${b.payments.length ? `<p style="margin-top:14px;font-weight:700">Payments</p>${b.payments.map((p) => `<div class="row small" style="justify-content:space-between"><span>${showDate(p.date)}, ${p.amount < 0 ? 'refund, ' : ''}${esc(p.mode)}, by ${esc(p.byName)}</span><span class="num">${rs(p.amount)}</span></div>`).join('')}` : ''}
       <div class="actions"><button class="btn go" data-a="share">Share on WhatsApp</button><button class="btn" data-a="print">Print</button><button class="btn" data-a="pdf">Download PDF</button></div>
-      <div class="actions">${b.due > 0 ? '<button class="btn" data-a="pay">Add payment</button>' : ''}${isAdmin() ? `${b.refund > 0 ? '<button class="btn" data-a="refund">Record refund</button>' : ''}${!x ? `<button class="btn" data-a="disc">${b.discount ? 'Change discount' : 'Add discount'}</button>` : ''}${!x && b.net > 0 ? '<button class="btn" data-a="ret">Return shoes</button>' : ''}${!x ? '<button class="btn danger" data-a="cancel">Cancel bill</button>' : ''}` : ''}<button class="btn danger" data-a="del">Delete bill</button></div>`;
+      <div class="actions">${b.due > 0 ? '<button class="btn" data-a="pay">Add payment</button>' : ''}${isAdmin() ? `${b.refund > 0 ? '<button class="btn" data-a="refund">Record refund</button>' : ''}${!x ? `<button class="btn" data-a="disc">${b.discount ? 'Change discounts' : 'Add discount'}</button>` : ''}${!x && b.net > 0 ? '<button class="btn" data-a="ret">Return shoes</button>' : ''}${!x ? '<button class="btn danger" data-a="cancel">Cancel bill</button>' : ''}` : ''}<button class="btn danger" data-a="del">Delete bill</button></div>`;
     const act = {
       share: () => shareBill(b),
       print: () => printBill(b),

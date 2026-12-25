@@ -11,7 +11,7 @@ export function editPurchaseDlg(p) {
   const sizes = orderSizes(p.category, [...catSizes(p.category), ...Object.keys(p.sizes)]),
     vals = { ...p.sizes };
   openDlg(
-    `<h2>Edit purchase</h2><p class="muted">${esc(shoe(p))}. For a wrong brand or colour, delete this purchase and add it again.</p><form novalidate><div class="grid" style="margin:14px 0"><label class="f"><span>Price per pair (₹)</span><input name="price" data-money inputmode="decimal" value="${p.price}"></label>
+    `<h2>Edit purchase</h2><p class="muted">${esc(shoe(p))}. For a wrong brand or colour, delete this purchase and add it again.</p><form novalidate><div class="grid" style="margin:14px 0"><label class="f"><span>Price per pair (₹)</span><input name="price" data-money inputmode="decimal" value="${p.price}"></label><label class="f"><span>Selling price per pair (₹) <i>(optional)</i></span><input name="sell" data-money inputmode="decimal" value="${p.sellPrice || ''}"></label>
     <label class="f"><span>Purchase date</span><input name="date" type="date" max="${today()}" value="${p.date}"></label><label class="f"><span>Note</span><input name="note" maxlength="100" value="${esc(p.note)}"></label></div>
     <div class="row" style="margin-bottom:6px"><b>Pairs in each size</b></div><div class="ladder"></div><div class="err" role="alert"></div><div class="actions"><button class="btn go">Save changes</button></div></form>`,
     (d) => {
@@ -35,7 +35,13 @@ export function editPurchaseDlg(p) {
                 : '';
         if (err.textContent) return;
         busy($('.go', f), async () => {
-          await editPurchase(p.id, { sizes: z, price, date: f.date.value, note: clean(f.note.value) });
+          await editPurchase(p.id, {
+            sizes: z,
+            price,
+            sellPrice: r2(+f.sell.value || 0),
+            date: f.date.value,
+            note: clean(f.note.value),
+          });
           d.close();
           toast('Purchase updated');
         });

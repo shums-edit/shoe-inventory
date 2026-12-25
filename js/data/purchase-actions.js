@@ -9,24 +9,45 @@ export async function savePurchase(ref, p) {
   await tx(async (t) => {
     const iRef = D('items', id),
       bRef = key(p.brand) ? D('brands', key(p.brand)) : null,
-      cRef = D('colours', key(p.colour));
-    const [done, it, br, co] = await Promise.all([
+      cRef = D('colours', key(p.colour)),
+      mRef = p.mfrCode ? D('manufacturers', key(p.mfrCode)) : null;
+    const [done, it, br, co, mf] = await Promise.all([
       t.get(ref),
       t.get(iRef),
       bRef ? t.get(bRef) : null,
       t.get(cRef),
+      mRef ? t.get(mRef) : null,
     ]);
     if (done.exists()) return; // a retry after a slow connection never adds stock twice
     if (p.newBrand && br?.exists()) stop(`${br.data().name} already exists. Pick it from the list.`);
     const brand = br?.exists() ? br.data().name : p.brand,
       colour = co.exists() ? co.data().name : p.colour;
     if (bRef && !br.exists()) t.set(bRef, { name: brand, ...stamp() });
+    // One manufacturer code, one manufacturer: a saved name always wins.
+    let manufacturer = p.manufacturer || '';
+    if (mRef) {
+      const saved = mf.exists() ? mf.data().name : null;
+      if (saved) manufacturer = saved;
+      else if (mf.exists() && manufacturer) t.update(mRef, { name: manufacturer });
+      else if (!mf.exists()) t.set(mRef, { code: p.mfrCode, name: manufacturer, ...stamp() });
+    }
+    const mfrFields = {
+      manufacturer,
+      mfrCode: p.mfrCode || '',
+      ...(p.sellPrice > 0 ? { sellPrice: p.sellPrice } : {}),
+    };
     if (!co.exists()) t.set(cRef, { name: colour, ...stamp() });
     if (it.exists()) {
       const d = it.data(),
         sizes = { ...d.sizes };
       for (const s in p.sizes) sizes[s] = (sizes[s] || 0) + p.sizes[s];
-      t.update(iRef, { sizes, total: d.total + qty, purchased: d.purchased + qty, lastCost: p.price });
+      t.update(iRef, {
+        sizes,
+        total: d.total + qty,
+        purchased: d.purchased + qty,
+        lastCost: p.price,
+        ...mfrFields,
+      });
     } else
       t.set(iRef, {
         category: p.category,
@@ -41,6 +62,8 @@ export async function savePurchase(ref, p) {
         sold: 0,
         lastCost: p.price,
         lastRate: 0,
+        sellPrice: 0,
+        ...mfrFields,
       });
     t.set(ref, {
       itemId: id,
@@ -48,6 +71,9 @@ export async function savePurchase(ref, p) {
       brand,
       code: p.code,
       colour,
+      manufacturer,
+      mfrCode: p.mfrCode || '',
+      sellPrice: p.sellPrice || 0,
       sizes: p.sizes,
       qty,
       price: p.price,
@@ -59,7 +85,7 @@ export async function savePurchase(ref, p) {
     log(
       t,
       'Purchase',
-      `Purchased ${pairs(qty)} of ${shoe({ brand, code: p.code, colour, category: p.category })} at ${rs(p.price)} each. Sizes: ${sizeText(p.sizes)}`,
+      `Purchased ${pairs(qty)} of ${shoe({ brand, code: p.code, colour, category: p.category })}${manufacturer ? ' from ' + manufacturer : ''} at ${rs(p.price)} each${p.sellPrice ? `, selling price ${rs(p.sellPrice)}` : ''}. Sizes: ${sizeText(p.sizes)}`,
     );
     if (bRef && !br.exists()) log(t, 'Purchase', `Created new brand ${brand}`);
   });
@@ -87,6 +113,7 @@ export async function editPurchase(id, n) {
       total: d.total - p.qty + qty,
       purchased: d.purchased - p.qty + qty,
       ...(d.lastCost === p.price ? { lastCost: n.price } : {}),
+      ...(n.sellPrice !== (p.sellPrice || 0) && n.sellPrice > 0 ? { sellPrice: n.sellPrice } : {}),
     });
     t.update(ref, {
       sizes: n.sizes,
@@ -95,6 +122,7 @@ export async function editPurchase(id, n) {
       amount: r2(qty * n.price),
       date: n.date,
       note: n.note,
+      sellPrice: n.sellPrice,
     });
     log(
       t,

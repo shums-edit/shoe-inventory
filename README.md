@@ -64,6 +64,13 @@ The app must run from a web address (GitHub Pages or VS Code Live Server). Openi
 | `js/data/clean-actions.js` | Clean all data (owner only). |
 | `js/components/type-confirm.js` | The box where CLEAN ALL DATA must be typed. |
 | `js/data/history-badge.js` | The red count of new History actions on Admin. |
+| `js/core/manufacturer.js` | Manufacturer codes (the part before the hyphen) and names. |
+| `js/data/ledger-data.js` | Ledger figures: totals, each manufacturer, payment split by share. |
+| `js/pages/ledger/ledger.js` | Ledger page (admins and owner). |
+| `js/pages/ledger/manufacturer.js` | One manufacturer's purchases and sales in the Ledger. |
+| `js/pages/ledger/calendar.js` | Day-by-day calendar for Invested, Sold and Discount. |
+| `js/components/discount-rows.js` | Discount rows in a bill (all items or one code). |
+| `js/backup/excel-export.js` | Download all data: Excel files in Inventory, Purchase, Sale and Ledger folders. |
 | `js/core/password.js` | Scrambles the 10-digit history delete password. |
 | `js/data/security-actions.js` | Setting the delete password (owner only). |
 | `js/data/history-actions.js` | Deleting history records with the password. |

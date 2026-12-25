@@ -110,6 +110,9 @@ export async function restoreFromBin(binId) {
           sold: 0,
           lastCost: x.price,
           lastRate: 0,
+          manufacturer: x.manufacturer || '',
+          mfrCode: x.mfrCode || '',
+          sellPrice: x.sellPrice || 0,
         });
       t.set(dRef, x);
       log(t, 'Recycle bin', `Restored purchase of ${pairs(x.qty)} of ${shoe(x)}. Stock added back.`);

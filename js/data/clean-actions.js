@@ -8,8 +8,8 @@ export const CLEAN_GROUPS = [
   {
     id: 'stock',
     label: 'Stock and purchases',
-    note: 'Inventory, purchase records, brand and colour lists',
-    cols: ['items', 'purchases', 'brands', 'colours'],
+    note: 'Inventory, purchase records, brand, colour and manufacturer lists',
+    cols: ['items', 'purchases', 'brands', 'colours', 'manufacturers'],
   },
   {
     id: 'sales',

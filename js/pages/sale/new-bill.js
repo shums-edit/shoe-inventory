@@ -17,6 +17,8 @@ import {
   total,
 } from '../../core/helpers.js';
 import { S, liveItems, orderSizes } from '../../core/state.js';
+import { groupKey, groupLabel, groupName, mfrCodeOf } from '../../core/manufacturer.js';
+import { discountRows } from '../../components/discount-rows.js';
 import { combo } from '../../components/pick-list.js';
 import { balance, billMath, saveBill } from '../../data/bill-actions.js';
 import { readSizes, sizeInputs } from '../../components/size-boxes.js';
@@ -34,15 +36,29 @@ export function resetBill() {
     date: '',
     paid: '',
     mode: 'Cash',
-    discount: '',
-    discountNote: '',
+    discounts: [],
     gstRate: null,
     inter: false,
   };
-  pick = { brandKey: null, item: null, edit: -1 };
+  pick = { group: null, code: null };
 }
 
-const pickLabel = (i) => `${i.colour}${i.code ? ` · ${i.code}` : ''}${i.category ? ` · ${i.category}` : ''}`;
+let discRows;
+
+// Shoes in stock, grouped by manufacturer, then by code. Each code can have several colours.
+const groups = () => {
+  const m = new Map();
+  for (const i of liveItems()) {
+    const k = groupKey(i);
+    if (!m.has(k)) m.set(k, { id: k, label: groupLabel(i), code: i.mfrCode || mfrCodeOf(i.code), items: [] });
+    m.get(k).items.push(i);
+  }
+  return [...m.values()];
+};
+// One choice per code; shoes saved without a code are listed one by one.
+const codeKey = (i) => (i.code ? 'c:' + key(i.code) : 'i:' + i.id);
+const variants = () => liveItems().filter((i) => groupKey(i) === pick.group && codeKey(i) === pick.code);
+const variantLabel = (i) => [i.brand, i.colour, i.category].filter(Boolean).join(' · ');
 
 export function newBill(b) {
   bill.ref ||= D('sales');
@@ -50,7 +66,7 @@ export function newBill(b) {
   bill.gstRate ??= S.settings.gstRate;
   const c = bill.client,
     gst = S.settings.gstOn;
-  b.innerHTML = `<div class="two"><div><section class="panel"><h2>Add shoes</h2><div class="grid"><div class="f"><span>Brand</span><div id="pBrand" data-label="Brand"></div></div><div class="f"><span>Colour</span><div id="pColour" data-label="Colour"></div></div></div><div id="pSizes"></div></section>
+  b.innerHTML = `<div class="two"><div><section class="panel"><h2>Add shoes</h2><div class="grid"><div class="f"><span>Manufacturer</span><div id="pMfr" data-label="Manufacturer"></div></div><div class="f"><span>Code</span><div id="pCode" data-label="Code"></div></div></div><div id="pSizes"></div></section>
     <section class="panel"><h2>Shoes in this bill</h2><div id="cart"></div></section></div>
     <form class="panel" id="billForm" novalidate><h2>Client and payment</h2><div class="grid"><label class="f"><span>Client name</span><input name="name" maxlength="60" list="clients" autocomplete="off" value="${esc(c.name)}"><datalist id="clients">${S.clients.map((x) => `<option value="${esc(x.name)}">`).join('')}</datalist></label>
     <label class="f"><span>Phone <i>(optional)</i></span><input name="phone" type="tel" maxlength="20" value="${esc(c.phone)}"></label><label class="f"><span>Address <i>(optional)</i></span><input name="address" maxlength="120" value="${esc(c.address)}"></label>
@@ -61,63 +77,84 @@ export function newBill(b) {
         : ''
     }
     <label class="f"><span>Bill date</span><input name="date" type="date" max="${today()}" value="${bill.date}"></label></div>
-    <div class="grid" style="margin-top:12px"><label class="f"><span>Discount (₹) <i>(optional)</i></span><input name="discount" data-money inputmode="decimal" placeholder="0" value="${esc(bill.discount)}"></label><label class="f"><span>Discount remark <i>(optional)</i></span><input name="discountNote" maxlength="80" placeholder="For example: Rs 2 off each pair" value="${esc(bill.discountNote)}"></label></div>
+    <h3 style="margin:16px 0 6px;font:700 19px/1.2 var(--cond)">Discount <span class="muted" style="font:500 14px Barlow,sans-serif">(optional)</span></h3><div id="discRows"></div>
     <div class="sum" id="billSum" style="margin:16px 0"></div>
     <div class="grid"><label class="f"><span>Paid now (₹)</span><input name="paid" data-money inputmode="decimal" placeholder="0" value="${esc(bill.paid)}"></label><label class="f"><span>Paid by</span><select name="mode">${['Cash', 'UPI', 'Bank', 'Cheque'].map((x) => `<option ${x === bill.mode ? 'selected' : ''}>${x}</option>`).join('')}</select></label></div>
     <p style="margin-top:8px"><button type="button" class="link" id="fullPaid">Paid in full</button></p><div class="sum" style="margin:10px 0"><span>Balance due</span><b class="right num big" id="billDue"></b></div>
     <div class="err" role="alert" id="billErr" style="margin-bottom:8px"></div><button class="btn go wide">Save bill</button></form></div>`;
   const f = $('#billForm');
-  pick = { brandKey: null, item: null, edit: -1 };
-  pick.brand = combo($('#pBrand'), {
-    placeholder: 'Search brand or code',
-    // One entry per brand in stock, plus "No brand" for shoes saved with only a code.
+  pick = { group: null, code: null };
+  pick.mfr = combo($('#pMfr'), {
+    placeholder: 'Search manufacturer or code',
     options: () =>
-      [...new Map(liveItems().map((i) => [i.brandKey || '', i.brand || 'No brand']))]
-        .map(([id, label]) => {
-          const its = liveItems().filter((i) => (i.brandKey || '') === id),
-            n = its.reduce((a, i) => a + i.total, 0);
+      groups()
+        .map((g) => {
+          const n = g.items.reduce((a, i) => a + i.total, 0);
           return {
-            id,
-            label,
-            search: its.map((i) => i.code).filter(Boolean),
+            id: g.id,
+            label: g.label,
+            search: [g.code, ...g.items.map((i) => i.code), ...g.items.map((i) => i.brand)].filter(Boolean),
             sub: n ? pairs(n) : 'Finished',
             off: !n,
           };
         })
-        .sort((a, c) => a.off - c.off || a.label.localeCompare(c.label, 'en', { numeric: true })),
+        .sort(
+          (a, c) =>
+            a.off - c.off ||
+            (a.id === 'none') - (c.id === 'none') ||
+            a.label.localeCompare(c.label, 'en', { numeric: true }),
+        ),
     onPick: (o) => {
-      if (o.id !== pick.brandKey || pick.brandKey === null) {
-        pick.brandKey = o.id;
-        pick.item = null;
-        pick.edit = -1;
-        pick.colour.set('');
+      if (o.id !== pick.group) {
+        pick.group = o.id;
+        pick.code = null;
+        pick.codeBox.set('');
         drawPick();
       }
-      pick.colour.input.disabled = false;
-      pick.colour.input.placeholder = 'Search colour';
-      pick.colour.input.focus();
+      pick.codeBox.input.disabled = false;
+      pick.codeBox.input.placeholder = 'Search code';
+      pick.codeBox.input.focus();
     },
   });
-  pick.colour = combo($('#pColour'), {
-    placeholder: 'Pick a brand first',
-    options: () =>
-      liveItems()
-        .filter((i) => (i.brandKey || '') === pick.brandKey)
-        .map((i) => ({
-          id: i.id,
-          label: pickLabel(i),
-          search: [i.code, i.category].filter(Boolean),
-          sub: i.total ? pairs(i.total) : 'Finished',
-          off: !i.total,
-        }))
-        .sort((a, c) => a.off - c.off || a.label.localeCompare(c.label)),
+  pick.codeBox = combo($('#pCode'), {
+    placeholder: 'Pick a manufacturer first',
+    options: () => {
+      const m = new Map();
+      for (const i of liveItems().filter((i) => groupKey(i) === pick.group)) {
+        const k = codeKey(i);
+        if (!m.has(k)) m.set(k, { id: k, label: i.code || shoe(i), items: [] });
+        m.get(k).items.push(i);
+      }
+      return [...m.values()]
+        .map((o) => {
+          const n = o.items.reduce((a, i) => a + i.total, 0);
+          return {
+            id: o.id,
+            label: o.label,
+            search: o.items.flatMap((i) => [i.brand, i.colour, i.category]).filter(Boolean),
+            sub: n ? `${pairs(n)}${o.items.length > 1 ? `, ${o.items.length} colours` : ''}` : 'Finished',
+            off: !n,
+          };
+        })
+        .sort((a, c) => a.off - c.off || a.label.localeCompare(c.label, 'en', { numeric: true }));
+    },
     onPick: (o) => {
-      const at = bill.lines.findIndex((l) => l.itemId === o.id);
-      at >= 0 ? editLine(at) : ((pick.item = o.id), (pick.edit = -1), drawPick());
+      pick.code = o.id;
+      drawPick();
     },
   });
-  pick.colour.input.disabled = true;
+  pick.codeBox.input.disabled = true;
+  discRows = discountRows($('#discRows'), {
+    lines: () => bill.lines,
+    start: bill.discounts,
+    changed: () => {
+      bill.discounts = discRows.raw();
+      $('#billErr').textContent = '';
+      drawSum();
+    },
+  });
   f.oninput = (e) => {
+    if (e.target.closest('#discRows')) return;
     if (e.target.name === 'name') {
       const x = S.clients.find((x) => x.id === key(f.name.value));
       if (x && clean(f.name.value) === x.name) {
@@ -131,7 +168,7 @@ export function newBill(b) {
     drawSum();
   };
   $('#fullPaid').onclick = () => {
-    f.paid.value = bill.lines.length ? billMath(bill.lines, billGst(), bill.discount).net : '';
+    f.paid.value = bill.lines.length ? billMath(bill.lines, billGst(), discRows.list()).net : '';
     keepBill();
     drawSum();
   };
@@ -153,8 +190,6 @@ export function keepBill() {
     date: f.date.value,
     paid: f.paid.value,
     mode: f.mode.value,
-    discount: f.discount.value,
-    discountNote: f.discountNote.value,
   });
   if (f.gstRate) {
     bill.gstRate = f.gstRate.value;
@@ -167,82 +202,109 @@ export const billGst = () =>
     ? { on: true, rate: +bill.gstRate || 0, inter: bill.inter }
     : { on: false, rate: 0, inter: false };
 
+// After a code is picked: one row of size boxes per colour, filled in if already in the bill.
 export function drawPick() {
-  const box = $('#pSizes'),
-    it = S.items.find((i) => i.id === pick.item);
+  const box = $('#pSizes');
   if (!box) return;
-  if (!it) {
+  const vs = pick.code ? variants() : [];
+  if (!vs.length) {
     box.innerHTML = '';
     return;
   }
-  const ln = bill.lines[pick.edit];
-  box.innerHTML = `<p style="margin:16px 0 6px;font-weight:700">Pairs in each size</p><div class="ladder">${sizeInputs(orderSizes(it.category, Object.keys(it.sizes)), ln?.sizes || {}, true)}</div><div class="err" role="alert" id="pErr"></div>
-    <div class="grid" style="margin-top:14px;align-items:end"><label class="f"><span>Selling price per pair (₹)</span><input id="pRate" data-money inputmode="decimal" autocomplete="off" value="${ln?.rate || it.lastRate || ''}"></label><button class="btn go" id="pAdd" type="button">${ln ? 'Update shoes' : 'Add to bill'}</button></div><p class="small muted num" id="pTot" style="margin-top:8px"></p>`;
+  const inBill = vs.some((i) => bill.lines.some((l) => l.itemId === i.id));
+  box.innerHTML =
+    vs
+      .map((i) => {
+        const ln = bill.lines.find((l) => l.itemId === i.id);
+        return `<div class="variant" data-item="${esc(i.id)}"><p class="vhead"><b>${esc(i.code || shoe(i))}</b> · ${esc(variantLabel(i))}</p><div class="ladder">${sizeInputs(orderSizes(i.category, Object.keys(i.sizes)), ln?.sizes || {}, true)}</div>
+      <div class="vrate"><label class="f"><span>Selling price per pair (₹)</span><input data-rate data-money inputmode="decimal" autocomplete="off" value="${ln?.rate || i.sellPrice || i.lastRate || ''}"></label><span class="small muted num" data-vtot></span></div></div>`;
+      })
+      .join('') +
+    `<div class="err" role="alert" id="pErr"></div><button class="btn go" id="pAdd" type="button" style="margin-top:12px">${inBill ? 'Update items in bill' : '+ Add item'}</button>`;
   box.oninput = checkPick;
   checkPick();
   $('#pAdd').onclick = () => {
-    const sizes = readSizes(box),
-      rate = r2(+$('#pRate').value || 0),
-      err = $('#pErr');
+    const err = $('#pErr');
     if (checkPick()) return;
-    if (!total(sizes)) return (err.textContent = 'Enter the pairs for at least one size.');
-    if (!(rate > 0)) return (err.textContent = 'Enter the selling price per pair.');
-    const line = {
-      itemId: it.id,
-      category: it.category || '',
-      brand: it.brand,
-      code: it.code,
-      colour: it.colour,
-      sizes,
-      qty: total(sizes),
-      rate,
-      ret: {},
-    };
-    pick.edit >= 0 ? (bill.lines[pick.edit] = line) : bill.lines.push(line);
-    pick.item = null;
-    pick.edit = -1;
-    pick.brandKey = null;
-    pick.brand.set('');
-    pick.colour.set('');
-    pick.colour.input.disabled = true;
-    pick.colour.input.placeholder = 'Pick a brand first';
+    const got = $$('[data-item]', box).map((r) => ({
+      it: S.items.find((i) => i.id === r.dataset.item),
+      sizes: readSizes(r),
+      rate: r2(+$('[data-rate]', r).value || 0),
+    }));
+    if (!got.some((g) => total(g.sizes))) return (err.textContent = 'Enter the pairs for at least one size.');
+    const noRate = got.find((g) => total(g.sizes) && !(g.rate > 0));
+    if (noRate) return (err.textContent = `Enter the selling price for ${variantLabel(noRate.it)}.`);
+    // Replace this code's lines in the bill, keeping their place.
+    const ids = got.map((g) => g.it.id),
+      at = bill.lines.findIndex((l) => ids.includes(l.itemId)),
+      fresh = got
+        .filter((g) => total(g.sizes))
+        .map(({ it, sizes, rate }) => ({
+          itemId: it.id,
+          category: it.category || '',
+          brand: it.brand,
+          code: it.code,
+          colour: it.colour,
+          mfrCode: it.mfrCode || mfrCodeOf(it.code),
+          manufacturer: groupName(it),
+          sizes,
+          qty: total(sizes),
+          rate,
+          ret: {},
+        }));
+    bill.lines = bill.lines.filter((l) => !ids.includes(l.itemId));
+    bill.lines.splice(at < 0 ? bill.lines.length : at, 0, ...fresh);
+    pick.code = null;
+    pick.group = null;
+    pick.mfr.set('');
+    pick.codeBox.set('');
+    pick.codeBox.input.disabled = true;
+    pick.codeBox.input.placeholder = 'Pick a manufacturer first';
     drawPick();
     drawCart();
+    discRows.refresh();
     drawSum();
+    toast(`${pairs(fresh.reduce((a, l) => a + l.qty, 0))} in the bill`);
   };
 }
 
 export function checkPick() {
-  const box = $('#pSizes'),
-    it = S.items.find((i) => i.id === pick.item);
-  if (!it || !box.firstChild) return '';
+  const box = $('#pSizes');
+  if (!box?.firstChild || !pick.code) return '';
   const bad = [];
-  $$('[data-size]', box).forEach((i) => {
-    const s = i.dataset.size,
-      left = it.sizes[s] || 0,
-      over = +i.value > left,
-      w = i.parentElement;
-    i.disabled = left === 0 && !+i.value;
-    w.classList.toggle('out', left === 0 && !over);
-    w.classList.toggle('over', over);
-    i.setAttribute('aria-invalid', over);
-    $('small', w).textContent = left ? `${left} left` : 'Finished';
-    if (over) bad.push(`size ${s} has only ${pairs(left)}`);
+  $$('[data-item]', box).forEach((r) => {
+    const it = S.items.find((i) => i.id === r.dataset.item);
+    if (!it) return;
+    $$('[data-size]', r).forEach((i) => {
+      const s = i.dataset.size,
+        left = it.sizes[s] || 0,
+        over = +i.value > left,
+        w = i.parentElement;
+      i.disabled = left === 0 && !+i.value;
+      w.classList.toggle('out', left === 0 && !over);
+      w.classList.toggle('over', over);
+      i.setAttribute('aria-invalid', over);
+      $('small', w).textContent = left ? `${left} left` : 'Finished';
+      if (over) bad.push(`${it.colour}, ${s} has only ${pairs(left)}`);
+    });
+    const q = total(readSizes(r));
+    $('[data-vtot]', r).textContent = q
+      ? `${pairs(q)}, ${rs(r2(q * (+$('[data-rate]', r).value || 0)))}`
+      : '';
   });
-  $('#pErr').textContent = bad.length ? `Not enough stock: ${bad.join(', ')}.` : '';
-  const q = total(readSizes(box));
-  $('#pTot').textContent = q ? `${pairs(q)}, ${rs(r2(q * (+$('#pRate').value || 0)))}` : '';
+  $('#pErr').textContent = bad.length ? `Not enough stock: ${bad.join('; ')}.` : '';
   return $('#pErr').textContent;
 }
 
 export function editLine(i) {
-  const l = bill.lines[i];
-  pick.edit = i;
-  pick.item = l.itemId;
-  pick.brandKey = key(l.brand);
-  pick.brand.set(l.brand || 'No brand');
-  pick.colour.set(pickLabel(l));
-  pick.colour.input.disabled = false;
+  const l = bill.lines[i],
+    it = S.items.find((x) => x.id === l.itemId);
+  if (!it) return;
+  pick.group = groupKey(it);
+  pick.code = codeKey(it);
+  pick.mfr.set(groupLabel(it));
+  pick.codeBox.set(it.code || shoe(it));
+  pick.codeBox.input.disabled = false;
   drawPick();
   $('#pSizes').scrollIntoView({ block: 'center' });
 }
@@ -264,31 +326,29 @@ export function drawCart() {
           return `<div class="li" style="padding-inline:0"><b>${esc(shoe(l))}</b><span class="side num">${rs(r2(l.qty * l.rate))}</span><span class="small muted">Sizes ${esc(sizeText(l.sizes))}</span><span class="small muted num right">${pairs(l.qty)} at ${rs(l.rate)}</span>${sh.length ? `<span class="err full">Not enough stock: ${esc(sh.join(', '))}.</span>` : ''}<div class="row full"><button class="btn sm" data-le="${i}">Change</button><button class="btn sm danger" data-lx="${i}">Remove</button></div></div>`;
         })
         .join('')
-    : '<p class="muted">No shoes added yet. Pick a brand above.</p>';
+    : '<p class="muted">No shoes added yet. Pick a manufacturer above.</p>';
   $$('[data-le]', c).forEach((b) => (b.onclick = () => editLine(+b.dataset.le)));
   $$('[data-lx]', c).forEach(
     (b) =>
       (b.onclick = () => {
         bill.lines.splice(+b.dataset.lx, 1);
-        if (pick.edit >= 0) {
-          pick.item = null;
-          pick.edit = -1;
-          pick.brand.set('');
-          pick.colour.set('');
-          drawPick();
-        }
+        drawPick();
         drawCart();
+        discRows.refresh();
         drawSum();
       }),
   );
 }
 
-export const sumRows = (lines, gst, m, note) =>
+export const sumRows = (lines, gst, m) =>
   `<span>${pairs(lines.reduce((a, l) => a + l.qty - total(l.ret), 0))}</span><span class="right num">${rs(m.sub)}</span>` +
-  (m.disc
-    ? `<span>Discount</span><span class="right num good">− ${rs(m.disc)}</span>${note ? `<span class="small muted" style="grid-column:1/-1;margin-top:-4px">${esc(note)}</span>` : ''}` +
-      (gst.on ? `<span>Taxable amount</span><span class="right num">${rs(m.taxable)}</span>` : '')
-    : '') +
+  m.applied
+    .map(
+      (d) =>
+        `<span>Discount (${esc(d.target === 'all' ? 'all items' : d.target)})</span><span class="right num good">− ${rs(d.amount)}</span>${d.note ? `<span class="small muted" style="grid-column:1/-1;margin-top:-4px">${esc(d.note)}</span>` : ''}`,
+    )
+    .join('') +
+  (m.disc && gst.on ? `<span>Taxable amount</span><span class="right num">${rs(m.taxable)}</span>` : '') +
   (gst.on
     ? gst.inter
       ? `<span>IGST ${gst.rate}%</span><span class="right num">${rs(m.tax)}</span>`
@@ -296,15 +356,14 @@ export const sumRows = (lines, gst, m, note) =>
     : '');
 
 export function drawSum() {
-  const m = billMath(bill.lines, billGst(), bill.discount);
+  const m = billMath(bill.lines, billGst(), discRows ? discRows.list() : []);
   $('#billSum').innerHTML =
-    sumRows(bill.lines, billGst(), m, clean(bill.discountNote)) +
-    `<b>Bill total</b><b class="right num big">${rs(m.net)}</b>`;
+    sumRows(bill.lines, billGst(), m) + `<b>Bill total</b><b class="right num big">${rs(m.net)}</b>`;
   $('#billDue').textContent = rs(balance(m.net, +bill.paid || 0).due);
 }
 
 export function billStockChanged() {
-  if (pick.item && $('#pSizes')) checkPick();
+  if (pick.code && $('#pSizes')) checkPick();
   drawCart();
 }
 
@@ -314,18 +373,17 @@ export function submitBill(e) {
   const f = $('#billForm'),
     err = $('#billErr'),
     g = billGst(),
-    sub = billMath(bill.lines, g).sub,
-    discount = r2(+bill.discount || 0),
-    discountNote = clean(bill.discountNote),
-    m = billMath(bill.lines, g, discount),
+    discounts = discRows.list(),
+    discErr = discRows.check(),
+    m = billMath(bill.lines, g, discounts),
     paid = r2(+bill.paid || 0);
   const c = Object.fromEntries(Object.entries(bill.client).map(([k, v]) => [k, clean(v)]));
   c.gstin = c.gstin.toUpperCase();
   const short = bill.lines.flatMap((l) => shortOf(l).map((x) => `${shoe(l)}, ${x}`));
   err.textContent = !bill.lines.length
     ? 'Add at least one shoe to the bill.'
-    : pick.item
-      ? 'Finish the shoe you are adding, or clear it by picking another brand.'
+    : pick.code && $$('#pSizes [data-size]').some((i) => +i.value > 0)
+      ? 'Finish the item you are adding with "+ Add item", or pick another manufacturer.'
       : short.length
         ? `Not enough stock: ${short.join('; ')}.`
         : !key(c.name)
@@ -338,13 +396,11 @@ export function submitBill(e) {
                 ? 'GST % is not valid.'
                 : !bill.date || bill.date > today()
                   ? 'Enter a valid bill date.'
-                  : discount > sub
-                    ? `Discount can't be more than the shoes total of ${rs(sub)}.`
-                    : discountNote && !plain(discountNote)
-                      ? 'Use English letters in the discount remark, so the PDF prints correctly.'
-                      : paid > m.net
-                        ? `Paid amount can't be more than the bill total of ${rs(m.net)}.`
-                        : '';
+                  : discErr
+                    ? discErr
+                    : paid > m.net
+                      ? `Paid amount can't be more than the bill total of ${rs(m.net)}.`
+                      : '';
   if (err.textContent) return;
   busy($('.go', f), async () => {
     const s = await saveBill(bill.ref, {
@@ -354,8 +410,7 @@ export function submitBill(e) {
       paid,
       mode: bill.mode,
       gst: g,
-      discount,
-      discountNote: discount ? discountNote : '',
+      discounts,
     });
     resetBill();
     if (S.view === 'sale') go('sale', 'new');

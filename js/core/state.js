@@ -30,6 +30,7 @@ export const S = {
   brands: [],
   colours: [],
   clients: [],
+  manufacturers: [],
   view: 'inventory',
   sub: {},
   subs: [],

@@ -28,6 +28,7 @@ if (!configured) {
       brands: [],
       colours: [],
       clients: [],
+      manufacturers: [],
       settings: { ...DEFAULTS },
       view: 'inventory',
       sub: {},

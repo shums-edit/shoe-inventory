@@ -2,7 +2,7 @@
 
 import { getDocs, orderBy, query } from '../../firebase/firebase.js';
 import { C } from '../core/database.js';
-import { billMath } from '../data/bill-actions.js';
+import { billMath, discOf } from '../data/bill-actions.js';
 import { shoe, sizeText, sortSizes, showDate, showTime, stop, today, total } from '../core/helpers.js';
 import { HIDDEN_LOGINS } from '../config/hidden-logins.js';
 import { toCsv } from './csv.js';
@@ -73,7 +73,7 @@ export async function downloadBackup() {
         'Pairs returned',
         'Shoes total',
         'Discount',
-        'Discount remark',
+        'Discount details',
         'GST %',
         'GST type',
         'GST amount',
@@ -86,7 +86,7 @@ export async function downloadBackup() {
         'Cancelled by',
       ],
       sales.map((b) => {
-        const m = billMath(b.lines, b.gst, b.discount),
+        const m = billMath(b.lines, b.gst, discOf(b)),
           cancelled = b.status === 'cancelled';
         return [
           b.billNo,
@@ -106,7 +106,12 @@ export async function downloadBackup() {
           b.lines.reduce((a, l) => a + total(l.ret), 0),
           m.sub,
           m.disc,
-          b.discountNote || '',
+          m.applied
+            .map(
+              (d) =>
+                `${d.target === 'all' ? 'All items' : d.target}: ${d.amount}${d.note ? ' (' + d.note + ')' : ''}`,
+            )
+            .join('; '),
           b.gst.on ? b.gst.rate : '',
           b.gst.on ? (b.gst.inter ? 'IGST' : 'CGST + SGST') : '',
           m.tax,

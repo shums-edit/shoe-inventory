@@ -17,7 +17,7 @@ fetch(new URL('../../assets/logo-band.jpg', import.meta.url))
       }),
   )
   .catch(() => {});
-import { billMath } from '../data/bill-actions.js';
+import { billMath, discOf } from '../data/bill-actions.js';
 
 export const pdfName = (b) => `Bill ${b.billNo} ${b.client.name}`.replace(/[^\w .-]+/g, '-') + '.pdf';
 
@@ -32,7 +32,7 @@ export function billPdf(b) {
     money = (n) => (n < 0 ? '-' : '') + nf2.format(Math.abs(n));
   let y = 14;
   const x = b.status === 'cancelled',
-    m = billMath(b.lines, b.gst, b.discount);
+    m = billMath(b.lines, b.gst, discOf(b));
   if (logo) {
     p.addImage(logo, 'JPEG', 14, 10, 66, 13.9);
     y = 31;
@@ -106,8 +106,10 @@ export function billPdf(b) {
     [`Total pairs: ${b.lines.reduce((a, l) => a + l.qty - total(l.ret), 0)}`, money(m.sub)],
     ...(m.disc
       ? [
-          ['Discount', '- ' + money(m.disc)],
-          ...(b.discountNote ? [[b.discountNote, '', 0, 1]] : []),
+          ...m.applied.flatMap((d) => [
+            [`Discount (${d.target === 'all' ? 'all items' : d.target})`, '- ' + money(d.amount)],
+            ...(d.note ? [[d.note, '', 0, 1]] : []),
+          ]),
           ...(b.gst.on ? [['Taxable amount', money(m.taxable)]] : []),
         ]
       : []),

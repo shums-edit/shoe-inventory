@@ -12,6 +12,7 @@ import { purchaseStockChanged, purchaseView } from './purchase/purchase.js';
 import { confirmDlg } from '../components/dialog.js';
 import { saleView } from './sale/sale.js';
 import { adminView } from './admin/admin.js';
+import { ledgerView } from './ledger/ledger.js';
 
 export function startApp() {
   const bad = (e) => toast(friendly(e), true);
@@ -31,6 +32,7 @@ export function startApp() {
   list('brands', 'brands');
   list('colours', 'colours');
   list('clients', 'clients');
+  list('manufacturers', 'manufacturers');
   S.subs.push(
     onSnapshot(
       D('settings', 'main'),
@@ -56,6 +58,8 @@ export const ICON = {
   inventory: '<path d="M3 8l9-5 9 5v9l-9 5-9-5z"/><path d="M3 8l9 5 9-5M12 13v9"/>',
   purchase: '<path d="M12 3v11m-4-4l4 4 4-4"/><path d="M4 15v5h16v-5"/>',
   sale: '<path d="M6 2h12v20l-3-2-3 2-3-2-3 2z"/><path d="M9.5 7h5M9.5 11h5M9.5 15h3"/>',
+  ledger:
+    '<path d="M5 3h11a3 3 0 0 1 3 3v15H8a3 3 0 0 1-3-3z"/><path d="M5 18a3 3 0 0 1 3-3h11M9 7h6M9 11h6"/>',
   admin: '<circle cx="12" cy="8" r="4"/><path d="M4 21c1-4.5 4-6.5 8-6.5s7 2 8 6.5"/>',
 };
 
@@ -64,7 +68,12 @@ export function shell() {
     ['inventory', 'Inventory'],
     ['purchase', 'Purchase'],
     ['sale', 'Sale'],
-    ...(isAdmin() ? [['admin', 'Admin']] : []),
+    ...(isAdmin()
+      ? [
+          ['ledger', 'Ledger'],
+          ['admin', 'Admin'],
+        ]
+      : []),
   ];
   root.innerHTML = `<div class="shell"><header class="top"><img class="brand-logo" src="assets/logo.png" alt="Nine Inches" width="745" height="140"><span class="who">${esc(S.me.name)}</span><button data-out>Sign out</button></header>
     <div class="offline" ${navigator.onLine ? 'hidden' : ''}>No internet. You can look, but nothing can be saved.</div>
@@ -78,7 +87,7 @@ export function shell() {
     signOut(auth);
   };
   $$('[data-go]').forEach((b) => (b.onclick = () => go(b.dataset.go)));
-  go(isAdmin() || S.view !== 'admin' ? S.view : 'inventory');
+  go(isAdmin() || !['admin', 'ledger'].includes(S.view) ? S.view : 'inventory');
   drawBadge();
 }
 
@@ -104,6 +113,12 @@ export function go(v, sub) {
   $$('[data-go]').forEach((b) =>
     b.dataset.go === v ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'),
   );
-  ({ inventory: inventoryView, purchase: purchaseView, sale: saleView, admin: adminView })[v]($('main'));
+  ({
+    inventory: inventoryView,
+    purchase: purchaseView,
+    sale: saleView,
+    ledger: ledgerView,
+    admin: adminView,
+  })[v]($('main'));
   scrollTo(0, 0);
 }

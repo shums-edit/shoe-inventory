@@ -58,6 +58,20 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
 
+    // ---- manufacturer codes: one code, one manufacturer name ----
+    // Anyone saving a purchase can add a new code, or give a name to a code that has none yet.
+    // Once a code has a name, only an admin can change it.
+    match /manufacturers/{id} {
+      allow read: if isStaff();
+      allow create: if isStaff()
+        && request.resource.data.code is string
+        && request.resource.data.name is string;
+      allow update: if isAdmin() || (isStaff()
+        && resource.data.name == ''
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name']));
+      allow delete: if isOwner();
+    }
+
     // ---- stock: always equals purchased minus sold, never below zero ----
     match /items/{id} {
       allow read: if isStaff();

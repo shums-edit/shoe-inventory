@@ -182,3 +182,44 @@ input[aria-invalid="true"] {
   color: var(--ink);
   box-shadow: 0 1px 2px #14263d2e;
 }
+
+/* Discount rows in a bill */
+.drow {
+  display: grid;
+  gap: 8px 10px;
+  grid-template-columns: minmax(150px, 1.3fr) minmax(90px, 0.7fr) minmax(
+      150px,
+      1.5fr
+    ) auto;
+  align-items: end;
+  padding: 8px 0;
+  border-bottom: 1px dashed var(--line);
+}
+@media (max-width: 640px) {
+  .drow {
+    grid-template-columns: 1fr 1fr;
+  }
+  .drow > :nth-child(3) {
+    grid-column: 1 / -1;
+  }
+}
+[data-dadd] {
+  margin-top: 10px;
+}
+
+/* One colour of a code, with its own size boxes, in a new bill */
+.variant {
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+  padding: 10px 12px;
+  margin-top: 12px;
+}
+.vhead {
+  margin-bottom: 6px;
+}
+.vrate {
+  display: grid;
+  gap: 4px;
+  margin-top: 10px;
+  max-width: 280px;
+}

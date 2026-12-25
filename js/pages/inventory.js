@@ -2,13 +2,14 @@
 
 import { $, esc, key, nf, pairs, rs, shoe } from '../core/helpers.js';
 import { CATEGORIES, S, liveItems, orderSizes } from '../core/state.js';
+import { groupLabel, groupName } from '../core/manufacturer.js';
 import { go } from './layout.js';
 
 export const inv = { q: '', cat: '', colour: '', size: '', show: 'all' };
 
 export function inventoryView(m) {
   m.innerHTML = `<div class="head"><h1>Inventory</h1><span class="muted" id="invSum"></span></div><div id="lowBox"></div>
-    <div class="grid filters"><input id="q" type="search" placeholder="Search brand or code" aria-label="Search brand or code" value="${esc(inv.q)}">
+    <div class="grid filters"><input id="q" type="search" placeholder="Search brand, code or manufacturer" aria-label="Search brand, code or manufacturer" value="${esc(inv.q)}">
     <select id="fk" aria-label="Category"><option value="">All categories</option>${CATEGORIES.map((c) => `<option ${inv.cat === c ? 'selected' : ''}>${c}</option>`).join('')}</select>
     <select id="fc" aria-label="Colour"></select><select id="fs" aria-label="Size"></select>
     <select id="fw" aria-label="Show"><option value="all">All shoes</option><option value="in">In stock</option><option value="low">Low stock</option><option value="out">Finished</option></select></div><div id="invList"></div>`;
@@ -89,7 +90,7 @@ export function drawInventory() {
     at = (i) => (inv.size ? (i.sizes[inv.size] ?? -1) : i.total);
   const show = items.filter(
     (i) =>
-      (!k || key(i.brand).includes(k) || key(i.code).includes(k)) &&
+      (!k || key(i.brand).includes(k) || key(i.code).includes(k) || key(groupName(i)).includes(k)) &&
       (!inv.cat || i.category === inv.cat) &&
       (!inv.colour || i.colourKey === inv.colour) &&
       (!inv.size || inv.size in i.sizes) &&
@@ -108,7 +109,7 @@ export function drawInventory() {
           .map(
             (
               i,
-            ) => `<article class="label"><div class="t"><div>${i.category ? `<span class="pill cat">${esc(i.category)}</span>` : ''}<h3>${esc(i.brand || (i.code ? 'Code ' + i.code : 'No brand'))}</h3><div>${esc(i.colour)}${i.code && i.brand ? ` <span class="muted">· Code ${esc(i.code)}</span>` : ''}</div></div>
+            ) => `<article class="label"><div class="t"><div>${i.category ? `<span class="pill cat">${esc(i.category)}</span>` : ''}<h3>${esc(i.brand || (i.code ? 'Code ' + i.code : 'No brand'))}</h3><div>${esc(i.colour)}${i.code && i.brand ? ` <span class="muted">· Code ${esc(i.code)}</span>` : ''}</div>${i.mfrCode || i.manufacturer ? `<div class="small muted">${esc(groupLabel(i))}</div>` : ''}</div>
       <div class="qty num">${nf.format(i.total)}<small>${i.total === 0 ? 'finished' : i.total === 1 ? 'pair left' : 'pairs left'}</small></div></div>
       <div class="ladder">${orderSizes(i.category, Object.keys(i.sizes))
         .map(
@@ -116,7 +117,7 @@ export function drawInventory() {
             `<div class="sz ${i.sizes[s] === 0 ? 'out' : isLow(i.sizes[s]) ? 'low' : ''} ${inv.size && inv.size !== s ? 'dim' : ''}"><b>${esc(s)}</b><span class="num">${i.sizes[s]}</span></div>`,
         )
         .join('')}</div>
-      <div class="foot num"><span>Purchased ${nf.format(i.purchased)}</span><span>Sold ${nf.format(i.sold)}</span><span>Last cost ${rs(i.lastCost)}</span></div></article>`,
+      <div class="foot num"><span>Purchased ${nf.format(i.purchased)}</span><span>Sold ${nf.format(i.sold)}</span><span>Last cost ${rs(i.lastCost)}</span>${i.sellPrice ? `<span>Selling ${rs(i.sellPrice)}</span>` : ''}</div></article>`,
           )
           .join('')}</div>`;
   const fb = $('#firstBuy');

@@ -114,3 +114,70 @@ button.li:hover {
   padding: 8px 12px;
   margin-bottom: 8px;
 }
+
+/* Ledger */
+.stat-btn {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+  width: 100%;
+  text-align: left;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+.stat-btn:hover {
+  border-color: var(--brand);
+}
+.lh {
+  font: 700 19px/1.2 var(--cond);
+  margin: 16px 0 8px;
+}
+.cal-nav {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin: 8px 0;
+}
+.cal {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 4px;
+}
+.cal-w {
+  text-align: center;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--ink2);
+}
+.cal-day {
+  min-height: 50px;
+  border: 1px solid var(--soft);
+  border-radius: 6px;
+  background: #fff;
+  padding: 3px 2px;
+  display: grid;
+  align-content: start;
+  justify-items: center;
+  gap: 1px;
+  font-weight: 600;
+}
+.cal-day:disabled {
+  color: var(--ink2);
+  opacity: 0.6;
+  cursor: default;
+}
+.cal-day.has {
+  border-color: var(--brand);
+  background: #eef2ff;
+}
+.cal-day small {
+  font-size: 10.5px;
+  color: var(--brand);
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+.cal-total {
+  grid-column: 1 / -1;
+  margin-top: 6px;
+}
