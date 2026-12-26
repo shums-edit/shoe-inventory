@@ -1,23 +1,10 @@
 // The design of the printed bill.
 
-import { nf2, r2, showDate, sizeText, stop, total } from '../core/helpers.js';
-import { S, shopName } from '../core/state.js';
+import { nf2, showDate, stop, total } from '../core/helpers.js';
+import { S } from '../core/state.js';
 
-// The logo is loaded once when the app opens, so bills can be made straight away.
-let logo = null;
-fetch(new URL('../../assets/logo-band.jpg', import.meta.url))
-  .then((r) => (r.ok ? r.blob() : null))
-  .then(
-    (b) =>
-      b &&
-      new Promise((ok) => {
-        const f = new FileReader();
-        f.onload = () => ok((logo = f.result));
-        f.readAsDataURL(b);
-      }),
-  )
-  .catch(() => {});
-import { billMath, discOf } from '../data/bill-actions.js';
+import { billTotals, miscOf } from '../data/bill-actions.js';
+import { billRows } from '../data/bill-rows.js';
 
 export const pdfName = (b) => `Bill ${b.billNo} ${b.client.name}`.replace(/[^\w .-]+/g, '-') + '.pdf';
 
@@ -30,24 +17,24 @@ export function billPdf(b) {
     R = W - 14,
     INK = [20, 38, 61],
     money = (n) => (n < 0 ? '-' : '') + nf2.format(Math.abs(n));
-  let y = 14;
+  let y = 20;
   const x = b.status === 'cancelled',
-    m = billMath(b.lines, b.gst, discOf(b));
-  if (logo) {
-    p.addImage(logo, 'JPEG', 14, 10, 66, 13.9);
-    y = 31;
-  }
+    m = billTotals(b),
+    misc = miscOf(b);
   p.setTextColor(...INK)
     .setFont('helvetica', 'bold')
-    .setFontSize(13);
-  p.text(b.gst.on ? 'TAX INVOICE' : 'BILL', R, 15, { align: 'right' });
+    .setFontSize(20);
+  p.text(b.gst.on ? 'TAX INVOICE' : 'INVOICE', 14, y);
   p.setFont('helvetica', 'normal').setFontSize(10);
-  p.text([`No: ${b.billNo}`, `Date: ${showDate(b.date)}`], R, 21, { align: 'right' });
-  p.setFont('helvetica', 'bold').setFontSize(logo ? 12 : 18);
-  const name = p.splitTextToSize(shopName(), 115);
-  p.text(name, 14, y);
-  p.setFont('helvetica', 'normal').setFontSize(10);
-  y += name.length * (logo ? 5.5 : 7);
+  p.text([`No: ${b.billNo}`, `Date: ${showDate(b.date)}`], R, 15, { align: 'right' });
+  y += 8;
+  if (s.shopName) {
+    p.setFont('helvetica', 'bold').setFontSize(12);
+    const name = p.splitTextToSize(s.shopName, 115);
+    p.text(name, 14, y);
+    y += name.length * 5.5;
+    p.setFont('helvetica', 'normal').setFontSize(10);
+  }
   for (const t of [
     s.address,
     s.phone && `Phone: ${s.phone}`,
@@ -57,7 +44,7 @@ export function billPdf(b) {
     p.text(l, 14, y);
     y += l.length * 5;
   }
-  y = Math.max(y, logo ? 40 : 34);
+  y = Math.max(y, 30);
   p.setDrawColor(150).line(14, y, R, y);
   y += 7;
   p.setFont('helvetica', 'bold').text('Bill to', 14, y);
@@ -82,7 +69,8 @@ export function billPdf(b) {
     margin: { left: 14, right: 14 },
     columnStyles: {
       0: { cellWidth: 8 },
-      2: { cellWidth: 22 },
+      2: { cellWidth: 24 },
+      3: { cellWidth: 24 },
       4: { halign: 'right', cellWidth: 14 },
       5: { halign: 'right', cellWidth: 22 },
       6: { halign: 'right', cellWidth: 26 },
@@ -90,19 +78,22 @@ export function billPdf(b) {
     didParseCell: (d) => {
       if (d.section === 'head' && d.column.index > 3) d.cell.styles.halign = 'right';
     },
-    head: [['#', 'Shoe', 'Code', 'Size: pairs', 'Pairs', 'Rate (Rs.)', 'Amount (Rs.)']],
-    body: b.lines.map((l, i) => [
-      i + 1,
-      `${l.brand || '-'}\n${l.colour}${l.category ? ', ' + l.category : ''}${b.gst.on && s.hsn ? '\nHSN ' + s.hsn : ''}`,
-      l.code || '',
-      sizeText(l.sizes) + (total(l.ret) ? `\nReturned: ${sizeText(l.ret)}` : ''),
-      l.qty - total(l.ret),
-      money(l.rate),
-      money(r2((l.qty - total(l.ret)) * l.rate)),
+    head: [['#', 'Items', 'Code', 'Size', 'Pairs', 'Rate (Rs.)', 'Amount (Rs.)']],
+    body: billRows(b.lines).map((r) => [
+      r.n,
+      r.first && b.gst.on && s.hsn ? `${r.items}\nHSN ${s.hsn}` : r.items,
+      r.code,
+      r.size,
+      r.pairs,
+      money(r.rate),
+      money(r.amount),
     ]),
   });
   y = p.lastAutoTable.finalY + 8;
   const rows = [
+    ...(m.misc
+      ? [['Miscellaneous charges', money(m.misc)], ...(misc.note ? [[misc.note, '', 0, 1]] : [])]
+      : []),
     [`Total pairs: ${b.lines.reduce((a, l) => a + l.qty - total(l.ret), 0)}`, money(m.sub)],
     ...(m.disc
       ? [
@@ -110,9 +101,9 @@ export function billPdf(b) {
             [`Discount (${d.target === 'all' ? 'all items' : d.target})`, '- ' + money(d.amount)],
             ...(d.note ? [[d.note, '', 0, 1]] : []),
           ]),
-          ...(b.gst.on ? [['Taxable amount', money(m.taxable)]] : []),
         ]
       : []),
+    ...(b.gst.on && (m.disc || m.misc) ? [['Taxable amount', money(m.taxable)]] : []),
     ...(b.gst.on
       ? b.gst.inter
         ? [[`IGST ${b.gst.rate}%`, money(m.tax)]]

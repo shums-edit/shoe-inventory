@@ -25,7 +25,13 @@ export const codeAmounts = (lines) => {
 };
 
 // GST (when on) is worked out after the discounts.
-export function billMath(lines, gst, discounts = []) {
+// Miscellaneous charges (plastic, bags, boxes) on a bill: an amount and a note.
+export const miscOf = (b) => ({ amount: r2(+b?.misc?.amount || 0), note: b?.misc?.note || '' });
+
+// Everything about a saved bill's money in one call.
+export const billTotals = (b, lines = b.lines) => billMath(lines, b.gst, discOf(b), miscOf(b).amount);
+
+export function billMath(lines, gst, discounts = [], misc = 0) {
   const sub = r2(lines.reduce((a, l) => a + lineAmount(l), 0));
   const list = toDiscList(discounts),
     byCode = codeAmounts(lines),
@@ -43,10 +49,11 @@ export function billMath(lines, gst, discounts = []) {
     .filter((d) => amt.has(d))
     .map((d) => ({ target: d.target, amount: amt.get(d), note: d.note || '' }));
   const disc = r2(codeDisc + allDisc);
-  const taxable = r2(sub - disc);
+  const extra = Math.max(0, r2(+misc || 0));
+  const taxable = r2(sub - disc + extra);
   const half = gst?.on ? r2((taxable * gst.rate) / 200) : 0;
   const tax = !gst?.on ? 0 : gst.inter ? r2((taxable * gst.rate) / 100) : r2(half * 2);
-  return { sub, disc, codeDisc, allDisc, applied, taxable, half, tax, net: r2(taxable + tax) };
+  return { sub, disc, codeDisc, allDisc, applied, misc: extra, taxable, half, tax, net: r2(taxable + tax) };
 }
 
 // "Rs 200 discount on 111-429 (note), Rs 500 discount on all items"
@@ -89,7 +96,7 @@ export async function saveBill(ref, b) {
     const seq = cnt.exists() ? cnt.data().next : 1,
       prefix = S.settings.billPrefix,
       billNo = prefix + seq;
-    const m = billMath(b.lines, b.gst, b.discounts),
+    const m = billMath(b.lines, b.gst, b.discounts, miscOf(b).amount),
       qty = b.lines.reduce((a, l) => a + l.qty, 0),
       ck = key(b.client.name);
     its.forEach((s, i) => {
@@ -109,6 +116,7 @@ export async function saveBill(ref, b) {
       lines: b.lines,
       gst: b.gst,
       discounts: m.applied,
+      misc: miscOf(b),
       discount: m.disc,
       discountNote: m.applied
         .map((d) => d.note)
@@ -129,7 +137,7 @@ export async function saveBill(ref, b) {
     log(
       t,
       'Sale',
-      `Bill ${billNo} to ${b.client.name}: ${pairs(qty)}, ${rs(m.net)}${m.disc ? ` after ${discText(m.applied)}` : ''}, paid ${rs(b.paid)}. ${b.lines.map((l) => `${shoe(l)}: ${sizeText(l.sizes)}`).join('; ')}`,
+      `Bill ${billNo} to ${b.client.name}: ${pairs(qty)}, ${rs(m.net)}${m.disc ? ` after ${discText(m.applied)}` : ''}${m.misc ? `, with ${rs(m.misc)} other charges${miscOf(b).note ? ' (' + miscOf(b).note + ')' : ''}` : ''}, paid ${rs(b.paid)}. ${b.lines.map((l) => `${shoe(l)}: ${sizeText(l.sizes)}`).join('; ')}`,
     );
     out = { id: ref.id, ...sale };
   });
@@ -189,7 +197,7 @@ export async function putBack(id, asked) {
     });
     const n = back.reduce((a, o) => a + total(o), 0);
     if (asked && !n) stop('Enter how many pairs came back.');
-    const m = billMath(lines, b.gst, discOf(b)),
+    const m = billTotals(b, lines),
       net = asked ? m.net : 0,
       bal = balance(net, b.paid);
     t.update(ref, {

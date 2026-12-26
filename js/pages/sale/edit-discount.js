@@ -2,7 +2,7 @@
 
 import { openDlg } from '../../components/dialog.js';
 import { busy, toast } from '../../components/messages.js';
-import { billMath, balance, discOf } from '../../data/bill-actions.js';
+import { billMath, balance, discOf, miscOf } from '../../data/bill-actions.js';
 import { changeDiscount } from '../../data/discount-actions.js';
 import { discountRows } from '../../components/discount-rows.js';
 import { $, esc, rs } from '../../core/helpers.js';
@@ -17,7 +17,7 @@ export function discountDlg(b) {
     (d) => {
       const f = $('form', d),
         show = () => {
-          const n = billMath(b.lines, b.gst, rows.list()),
+          const n = billMath(b.lines, b.gst, rows.list(), miscOf(b).amount),
             bal = balance(n.net, b.paid);
           $('[data-net]', d).textContent = rs(n.net);
           $('[data-bl]', d).textContent = bal.refund ? 'To refund to client' : 'Balance due';

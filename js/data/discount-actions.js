@@ -2,7 +2,7 @@
 
 import { rs, stop } from '../core/helpers.js';
 import { D, log, tx } from '../core/database.js';
-import { balance, billMath, codeAmounts, discOf, discText } from './bill-actions.js';
+import { balance, billMath, codeAmounts, discOf, discText, miscOf } from './bill-actions.js';
 
 export async function changeDiscount(id, list) {
   await tx(async (t) => {
@@ -14,7 +14,7 @@ export async function changeDiscount(id, list) {
     for (const d of list)
       if (d.target !== 'all' && d.amount > (byCode[d.target] || 0))
         stop(`The discount on ${d.target} can't be more than ${rs(byCode[d.target] || 0)}.`);
-    const n = billMath(b.lines, b.gst, list);
+    const n = billMath(b.lines, b.gst, list, miscOf(b).amount);
     if (list.reduce((a, d) => a + d.amount, 0) > sub)
       stop(`Discounts can't be more than the shoes total of ${rs(sub)}.`);
     const bal = balance(n.net, b.paid),

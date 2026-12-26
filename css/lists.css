@@ -181,3 +181,75 @@ button.li:hover {
   grid-column: 1 / -1;
   margin-top: 6px;
 }
+
+/* The bill table on the billing screen, same layout as the PDF */
+.table-wrap {
+  overflow-x: auto;
+  margin: 0 -4px;
+}
+.bill-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+  min-width: 520px;
+}
+.bill-table th {
+  background: var(--brand);
+  color: #fff;
+  text-align: left;
+  padding: 7px 8px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.bill-table th.right,
+.bill-table td.right {
+  text-align: right;
+}
+.bill-table td {
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--soft);
+  vertical-align: top;
+}
+.bill-table tr.gap td {
+  padding: 0;
+  border-bottom: 2px solid var(--line);
+}
+.line-actions {
+  display: grid;
+  gap: 6px;
+  margin-top: 12px;
+}
+.line-actions .row {
+  justify-content: flex-start;
+  gap: 8px;
+  padding: 6px 0;
+  border-bottom: 1px dashed var(--line);
+}
+.line-actions .row > span:first-child {
+  flex: 1 1 200px;
+}
+.ledger-table {
+  min-width: 0;
+  font-size: 13px;
+}
+.ledger-table td:first-child {
+  white-space: nowrap;
+}
+@media (max-width: 600px) {
+  .ledger-table td:first-child {
+    white-space: normal;
+    min-width: 52px;
+  }
+  .ledger-table th,
+  .ledger-table td {
+    padding: 5px 4px;
+    font-size: 12px;
+  }
+  .ledger-table .pill {
+    font-size: 11px;
+    padding: 0 5px;
+  }
+}
+dialog:has(.ledger-table) {
+  width: min(860px, calc(100vw - 20px));
+}

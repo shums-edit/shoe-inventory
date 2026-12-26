@@ -5,7 +5,7 @@ import { C } from '../core/database.js';
 import { r2, showDate, showTime, sizeText, stop, today, total } from '../core/helpers.js';
 import { S } from '../core/state.js';
 import { groupLabel, groupName, mfrCodeOf } from '../core/manufacturer.js';
-import { billMath, discOf } from '../data/bill-actions.js';
+import { billTotals, miscOf } from '../data/bill-actions.js';
 import { buildLedger } from '../data/ledger-data.js';
 
 const RUPEE = '"₹"#,##0.00';
@@ -167,7 +167,7 @@ export async function downloadAllData() {
     dueRows = [],
     discRows = [];
   for (const b of sales) {
-    const m = billMath(b.lines, b.gst, discOf(b)),
+    const m = billTotals(b),
       cancelled = b.status === 'cancelled';
     billRows.push([
       b.billNo,
@@ -179,6 +179,8 @@ export async function downloadAllData() {
       cancelled ? 'Cancelled' : 'Active',
       b.qty,
       m.sub,
+      m.misc,
+      miscOf(b).note,
       m.disc,
       m.tax,
       cancelled ? 0 : b.net,
@@ -233,6 +235,7 @@ export async function downloadAllData() {
   dueRows.sort((a, b) => a[0].localeCompare(b[0]));
   const money = [
     'Shoes total',
+    'Misc charges',
     'Discount',
     'GST',
     'Bill total',
@@ -260,6 +263,8 @@ export async function downloadAllData() {
               'Status',
               'Pairs',
               'Shoes total',
+              'Misc charges',
+              'Misc note',
               'Discount',
               'GST',
               'Bill total',
@@ -344,48 +349,94 @@ export async function downloadAllData() {
     ]),
   );
 
-  // ---- Ledger: one file, three sheets ----
+  // ---- Ledger: one file: Summary, Details, Clients, Overall ----
   const t = L.totals,
-    detail = [];
-  for (const g of L.groups) {
-    g.purchases.forEach((p) =>
-      detail.push([
-        p.date,
-        showDate(p.date),
-        'Purchase',
-        g.code,
-        g.name,
-        '',
-        '',
-        p.code || p.brand || '',
-        `${p.colour} · ${sizeText(p.sizes)}`,
-        p.qty,
-        p.amount,
-        '',
-        '',
-        '',
-      ]),
-    );
-    g.sales.forEach((x) =>
-      detail.push([
-        x.bill.date,
-        showDate(x.bill.date),
-        'Sale',
-        g.code,
-        g.name,
-        x.bill.billNo,
-        x.bill.client.name,
-        x.codes.join(', '),
-        '',
-        x.pairs,
-        x.billed,
-        x.discount,
-        x.paid,
-        x.due,
-      ]),
-    );
-  }
-  detail.sort((a, b) => a[0].localeCompare(b[0]));
+    detail = [],
+    clientRows = [];
+  for (const g of L.groups)
+    for (const e of g.entries)
+      detail.push(
+        e.kind === 'purchase'
+          ? [
+              e.date,
+              showDate(e.date),
+              'Purchase',
+              g.code,
+              g.name,
+              '',
+              '',
+              e.p.code || e.p.brand || '',
+              `${e.p.colour} · ${sizeText(e.p.sizes)}`,
+              e.p.qty,
+              e.p.amount,
+              '',
+              '',
+              '',
+              e.balance,
+            ]
+          : e.kind === 'sale'
+            ? [
+                e.date,
+                showDate(e.date),
+                'Sale',
+                g.code,
+                g.name,
+                e.bill.billNo,
+                e.bill.client.name,
+                e.codes.join(', '),
+                '',
+                e.pairs,
+                '',
+                e.share,
+                e.discount,
+                '',
+                e.balance,
+              ]
+            : [
+                e.date,
+                showDate(e.date),
+                e.amount < 0 ? 'Refund' : 'Received',
+                g.code,
+                g.name,
+                e.bill.billNo,
+                e.bill.client.name,
+                '',
+                '',
+                '',
+                '',
+                '',
+                '',
+                e.amount,
+                e.balance,
+              ],
+      );
+  for (const c of L.clients)
+    for (const e of c.entries)
+      clientRows.push(
+        e.kind === 'bill'
+          ? [
+              c.name,
+              c.phone,
+              showDate(e.date),
+              e.cancelled ? 'Cancelled bill' : 'Bill',
+              e.bill.billNo,
+              e.amount,
+              e.discount,
+              '',
+              e.balance,
+            ]
+          : [
+              c.name,
+              c.phone,
+              showDate(e.date),
+              e.amount < 0 ? 'Refund' : 'Payment',
+              e.bill.billNo,
+              '',
+              '',
+              e.amount,
+              e.balance,
+            ],
+      );
   zip.file(
     'Ledger/Ledger.xlsx',
     book([
@@ -436,14 +487,26 @@ export async function downloadAllData() {
               'Code',
               'Colour and sizes',
               'Pairs',
-              'Amount',
+              'Invested',
+              'Bill share',
               'Discount',
-              'Paid',
-              'Due',
+              'Received',
+              'Due left',
             ],
             ...detail.map((r) => r.slice(1)),
           ],
-          ['Amount', 'Discount', 'Paid', 'Due'],
+          ['Invested', 'Bill share', 'Discount', 'Received', 'Due left'],
+          true,
+        ),
+      ],
+      [
+        'Clients',
+        sheet(
+          [
+            ['Client', 'Phone', 'Date', 'Type', 'Bill no', 'Bill amount', 'Discount', 'Paid', 'Owes after'],
+            ...clientRows,
+          ],
+          ['Bill amount', 'Discount', 'Paid', 'Owes after'],
           true,
         ),
       ],
@@ -458,6 +521,7 @@ export async function downloadAllData() {
             ['Discount on all items', t.allDiscount],
             ['Discount (total)', t.discount],
             ['Earned (sold minus discount)', t.earned],
+            ['Miscellaneous charges', t.misc],
           ],
           ['Amount'],
         ),

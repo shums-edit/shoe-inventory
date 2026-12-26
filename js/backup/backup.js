@@ -2,7 +2,7 @@
 
 import { getDocs, orderBy, query } from '../../firebase/firebase.js';
 import { C } from '../core/database.js';
-import { billMath, discOf } from '../data/bill-actions.js';
+import { billTotals } from '../data/bill-actions.js';
 import { shoe, sizeText, sortSizes, showDate, showTime, stop, today, total } from '../core/helpers.js';
 import { HIDDEN_LOGINS } from '../config/hidden-logins.js';
 import { toCsv } from './csv.js';
@@ -86,7 +86,7 @@ export async function downloadBackup() {
         'Cancelled by',
       ],
       sales.map((b) => {
-        const m = billMath(b.lines, b.gst, discOf(b)),
+        const m = billTotals(b),
           cancelled = b.status === 'cancelled';
         return [
           b.billNo,
