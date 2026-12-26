@@ -6,7 +6,7 @@ import { C } from '../core/database.js';
 import { r2, total } from '../core/helpers.js';
 import { liveItems } from '../core/state.js';
 import { groupKey, groupLabel, groupName, mfrCodeOf } from '../core/manufacturer.js';
-import { billTotals } from './bill-actions.js';
+import { billTotals, lineAmount, lineDiscount } from './bill-actions.js';
 
 // Split a whole-rupee amount by weights. Leftover rupees go to the biggest shares first.
 export function splitWhole(amount, weights) {
@@ -22,8 +22,6 @@ export function splitWhole(amount, weights) {
     .forEach(([, , i]) => left > 0 && (out[i]++, left--));
   return out;
 }
-
-const lineAmount = (l) => r2((l.qty - total(l.ret)) * l.rate);
 
 function newGroup(k, x) {
   return {
@@ -127,7 +125,7 @@ export function buildLedger(purchases, sales) {
     m.applied.forEach((d) => d.target !== 'all' && (codeDisc[d.target] = d.amount));
     totals.sold = r2(totals.sold + m.sub);
     totals.discount = r2(totals.discount + m.disc);
-    totals.codeDiscount = r2(totals.codeDiscount + m.codeDisc);
+    totals.codeDiscount = r2(totals.codeDiscount + m.codeDisc + m.itemDisc);
     totals.allDiscount = r2(totals.allDiscount + m.allDisc);
     totals.misc = r2(totals.misc + m.misc);
     const dd = day(b.date);
@@ -135,6 +133,16 @@ export function buildLedger(purchases, sales) {
     dd.discount = r2(dd.discount + m.disc);
     dd.sales.push({ bill: b, m });
     m.applied.forEach((d) => dd.discounts.push({ bill: b, ...d }));
+    b.lines.forEach(
+      (l) =>
+        lineDiscount(l) &&
+        dd.discounts.push({
+          bill: b,
+          target: l.code || [l.brand, l.colour].filter(Boolean).join(' '),
+          amount: lineDiscount(l),
+          note: `Rs ${l.dpp} per pair`,
+        }),
+    );
 
     // ---- this bill's part for each manufacturer: its lines, minus discounts on its own codes ----
     const parts = new Map(),
@@ -144,6 +152,7 @@ export function buildLedger(purchases, sales) {
       if (!parts.has(k)) parts.set(k, { g: grp(l), billed: 0, discount: 0, pairs: 0, codes: [] });
       const pt = parts.get(k);
       pt.billed = r2(pt.billed + lineAmount(l));
+      pt.discount = r2(pt.discount + lineDiscount(l));
       pt.pairs += l.qty - total(l.ret);
       if (l.code && !pt.codes.includes(l.code)) pt.codes.push(l.code);
       if (l.code && codeDisc[l.code] && !codeSeen.has(l.code)) {

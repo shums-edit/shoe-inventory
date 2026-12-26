@@ -5,7 +5,7 @@ import { C } from '../core/database.js';
 import { r2, showDate, showTime, sizeText, stop, today, total } from '../core/helpers.js';
 import { S } from '../core/state.js';
 import { groupLabel, groupName, mfrCodeOf } from '../core/manufacturer.js';
-import { billTotals, miscOf } from '../data/bill-actions.js';
+import { billTotals, lineAmount, lineDiscount, miscOf } from '../data/bill-actions.js';
 import { buildLedger } from '../data/ledger-data.js';
 
 const RUPEE = '"₹"#,##0.00';
@@ -205,6 +205,9 @@ export async function downloadAllData() {
         total(l.ret),
         l.rate,
         r2((l.qty - total(l.ret)) * l.rate),
+        +l.dpp || 0,
+        lineDiscount(l),
+        r2(lineAmount(l) - lineDiscount(l)),
         cancelled ? 'Cancelled' : 'Active',
       ]),
     );
@@ -221,6 +224,18 @@ export async function downloadAllData() {
     );
     if (!cancelled && b.due > 0)
       dueRows.push([b.client.name, b.billNo, showDate(b.date), b.net, b.paid, b.due]);
+    b.lines.forEach(
+      (l) =>
+        lineDiscount(l) &&
+        discRows.push([
+          b.billNo,
+          showDate(b.date),
+          b.client.name,
+          l.code || [l.brand, l.colour].filter(Boolean).join(' '),
+          lineDiscount(l),
+          `Rs ${l.dpp} per pair`,
+        ]),
+    );
     m.applied.forEach((d) =>
       discRows.push([
         b.billNo,
@@ -244,6 +259,8 @@ export async function downloadAllData() {
     'To refund',
     'Rate',
     'Amount',
+    'Discount per pair',
+    'Net amount',
     'Due',
   ];
   zip.file(
@@ -303,6 +320,9 @@ export async function downloadAllData() {
               'Pairs returned',
               'Rate',
               'Amount',
+              'Discount per pair',
+              'Discount',
+              'Net amount',
               'Status',
             ],
             ...itemRows,
@@ -517,7 +537,7 @@ export async function downloadAllData() {
             ['Figure', 'Amount'],
             ['Invested (all purchases)', t.invested],
             ['Sold (bills before discount)', t.sold],
-            ['Discount on codes', t.codeDiscount],
+            ['Discount on items', t.codeDiscount],
             ['Discount on all items', t.allDiscount],
             ['Discount (total)', t.discount],
             ['Earned (sold minus discount)', t.earned],

@@ -1,38 +1,35 @@
-// Changing the discounts on a saved bill (admin only). The bill total and balance due update by themselves.
+// Changing the per-pair discounts on a saved bill (admin only). The bill total and balance due update by themselves.
 
-import { rs, stop } from '../core/helpers.js';
+import { r2, rs, shoe, stop } from '../core/helpers.js';
 import { D, log, tx } from '../core/database.js';
-import { balance, billMath, codeAmounts, discOf, discText, miscOf } from './bill-actions.js';
+import { balance, billTotals } from './bill-actions.js';
 
-export async function changeDiscount(id, list) {
+// dpps: discount per pair for each item of the bill, in the same order as the bill's items.
+export async function changeDiscount(id, dpps) {
   await tx(async (t) => {
     const ref = D('sales', id),
       b = (await t.get(ref)).data();
     if (b.status === 'cancelled') stop('This bill is cancelled, so its discount cannot be changed.');
-    const byCode = codeAmounts(b.lines),
-      sub = billMath(b.lines, b.gst).sub;
-    for (const d of list)
-      if (d.target !== 'all' && d.amount > (byCode[d.target] || 0))
-        stop(`The discount on ${d.target} can't be more than ${rs(byCode[d.target] || 0)}.`);
-    const n = billMath(b.lines, b.gst, list, miscOf(b).amount);
-    if (list.reduce((a, d) => a + d.amount, 0) > sub)
-      stop(`Discounts can't be more than the shoes total of ${rs(sub)}.`);
-    const bal = balance(n.net, b.paid),
-      old = discOf(b);
-    t.update(ref, {
-      discounts: n.applied,
-      discount: n.disc,
-      discountNote: n.applied
-        .map((d) => d.note)
-        .filter(Boolean)
-        .join('; '),
-      net: n.net,
-      ...bal,
+    const lines = b.lines.map((l, i) => {
+      const dpp = r2(+dpps[i] || 0);
+      if (dpp > l.rate) stop(`${shoe(l)}: discount per pair can't be more than its rate of ${rs(l.rate)}.`);
+      return { ...l, dpp };
     });
+    const n = billTotals(b, lines),
+      bal = balance(n.net, b.paid),
+      changed = lines.filter((l, i) => (+b.lines[i].dpp || 0) !== l.dpp);
+    if (!changed.length) stop('Nothing was changed.');
+    t.update(ref, { lines, discount: n.disc, net: n.net, ...bal });
     log(
       t,
       'Discount',
-      `Bill ${b.billNo} (${b.client.name}): discount was ${old.length ? discText(old) : 'none'}, now ${n.applied.length ? discText(n.applied) : 'none'}. Bill total ${rs(b.net)} → ${rs(n.net)}.` +
+      `Bill ${b.billNo} (${b.client.name}): ` +
+        changed
+          .map(
+            (l) => `${shoe(l)} discount per pair ${rs(+b.lines[lines.indexOf(l)].dpp || 0)} → ${rs(l.dpp)}`,
+          )
+          .join('; ') +
+        `. Bill total ${rs(b.net)} → ${rs(n.net)}.` +
         (bal.refund ? ` To refund ${rs(bal.refund)}.` : ` Still due ${rs(bal.due)}.`),
     );
   });

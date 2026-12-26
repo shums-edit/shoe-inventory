@@ -14,8 +14,8 @@ export function manufacturerDlg(g) {
   };
   openDlg(
     `<h2>${esc(g.label)}</h2>
-    <div class="sum" style="margin:10px 0 16px">${row('Invested', rs(g.invested))}${row('Pairs bought', nf.format(g.pairsBought))}${row('Sold (before discount)', rs(g.billed))}${row('Discount on its codes', rs(g.discount))}${row('Pairs sold', nf.format(g.pairsSold))}${row('Received from clients', rs(g.paid))}${row('Still due from clients', rs(g.due))}${row('Pairs in stock', nf.format(g.stock))}</div>
-    <p class="small muted" style="margin-bottom:10px">Payments on a bill are split between its manufacturers by their share of the bill. "All items" discounts are only in the overall totals.</p>
+    <div class="sum" style="margin:10px 0 16px">${row('Invested', rs(g.invested))}${row('Pairs bought', nf.format(g.pairsBought))}${row('Sold (before discount)', rs(g.billed))}${row('Discount on its items', rs(g.discount))}${row('Pairs sold', nf.format(g.pairsSold))}${row('Received from clients', rs(g.paid))}${row('Still due from clients', rs(g.due))}${row('Pairs in stock', nf.format(g.stock))}</div>
+    <p class="small muted" style="margin-bottom:10px">Payments on a bill are split between its manufacturers by their share of the bill.</p>
     <h3 class="lh">Date by date</h3>${
       g.entries.length
         ? `<div class="table-wrap"><table class="bill-table ledger-table"><thead><tr><th>Date</th><th>Details</th><th class="right">Amount</th><th class="right">Due left</th></tr></thead><tbody>${g.entries.map(line).join('')}</tbody></table></div>`

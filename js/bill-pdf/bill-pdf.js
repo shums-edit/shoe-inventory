@@ -64,21 +64,24 @@ export function billPdf(b) {
   p.autoTable({
     startY: y + 2,
     theme: 'grid',
-    styles: { fontSize: 9.5, cellPadding: 2.2, textColor: INK, lineColor: [190, 200, 212] },
+    styles: { fontSize: 8.8, cellPadding: 2, textColor: INK, lineColor: [190, 200, 212] },
     headStyles: { fillColor: [2, 41, 168], textColor: 255 },
     margin: { left: 14, right: 14 },
     columnStyles: {
-      0: { cellWidth: 8 },
-      2: { cellWidth: 24 },
-      3: { cellWidth: 24 },
-      4: { halign: 'right', cellWidth: 14 },
-      5: { halign: 'right', cellWidth: 22 },
-      6: { halign: 'right', cellWidth: 26 },
+      0: { cellWidth: 7 },
+      2: { cellWidth: 20 },
+      3: { cellWidth: 18 },
+      4: { halign: 'right', cellWidth: 12 },
+      5: { halign: 'right', cellWidth: 18 },
+      6: { halign: 'right', cellWidth: 22 },
+      7: { halign: 'right', cellWidth: 19 },
+      8: { halign: 'right', cellWidth: 23 },
     },
     didParseCell: (d) => {
       if (d.section === 'head' && d.column.index > 3) d.cell.styles.halign = 'right';
+      if (d.column.index === 8 && d.section === 'body') d.cell.styles.fontStyle = 'bold';
     },
-    head: [['#', 'Items', 'Code', 'Size', 'Pairs', 'Rate (Rs.)', 'Amount (Rs.)']],
+    head: [['#', 'Items', 'Code', 'Size', 'Pairs', 'Rate', 'Amount', 'Discount', 'Net amount']],
     body: billRows(b.lines).map((r) => [
       r.n,
       r.first && b.gst.on && s.hsn ? `${r.items}\nHSN ${s.hsn}` : r.items,
@@ -87,6 +90,8 @@ export function billPdf(b) {
       r.pairs,
       money(r.rate),
       money(r.amount),
+      r.discount ? money(r.discount) : '-',
+      money(r.net),
     ]),
   });
   y = p.lastAutoTable.finalY + 8;
@@ -95,7 +100,8 @@ export function billPdf(b) {
       ? [['Miscellaneous charges', money(m.misc)], ...(misc.note ? [[misc.note, '', 0, 1]] : [])]
       : []),
     [`Total pairs: ${b.lines.reduce((a, l) => a + l.qty - total(l.ret), 0)}`, money(m.sub)],
-    ...(m.disc
+    ...(m.itemDisc ? [['Discount on items', '- ' + money(m.itemDisc)]] : []),
+    ...(m.applied.length
       ? [
           ...m.applied.flatMap((d) => [
             [`Discount (${d.target === 'all' ? 'all items' : d.target})`, '- ' + money(d.amount)],
@@ -141,6 +147,30 @@ export function billPdf(b) {
   if (s.note) p.text(p.splitTextToSize(s.note, 95), 14, y);
   p.line(R - 50, y - 4, R, y - 4);
   p.text('Signature', R - 25, y + 1, { align: 'center' });
+  // Terms and conditions at the bottom of the page (from Admin > Settings).
+  const terms = String(s.terms ?? '')
+    .split('\n')
+    .map((t) => t.trim())
+    .filter(Boolean);
+  if (terms.length) {
+    p.setFontSize(8.5);
+    const lines = terms.flatMap((t, i) => p.splitTextToSize(`${i + 1}. ${t}`, 182));
+    let ty = Math.max(y + 12, 287 - 6 - lines.length * 4);
+    if (ty + 6 + lines.length * 4 > 290) {
+      p.addPage();
+      ty = 20;
+    }
+    p.setDrawColor(200).line(14, ty - 4, R, ty - 4);
+    p.setFont('helvetica', 'bold')
+      .setFontSize(9)
+      .setTextColor(...INK)
+      .text('Terms & Conditions', 14, ty);
+    p.setFont('helvetica', 'normal')
+      .setFontSize(8.5)
+      .setTextColor(70, 80, 95)
+      .text(lines, 14, ty + 5);
+    p.setTextColor(...INK);
+  }
   if (x)
     for (let i = 1; i <= p.getNumberOfPages(); i++) {
       p.setPage(i)

@@ -223,3 +223,18 @@ input[aria-invalid="true"] {
   margin-top: 10px;
   max-width: 280px;
 }
+
+/* Discount per pair, in the Change discount window */
+.dpp-list {
+  display: grid;
+  gap: 4px;
+  margin-top: 12px;
+}
+.dpp-row {
+  display: grid;
+  grid-template-columns: 1fr 150px;
+  gap: 10px;
+  align-items: end;
+  padding: 8px 0;
+  border-bottom: 1px dashed var(--line);
+}

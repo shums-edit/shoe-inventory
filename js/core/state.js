@@ -14,6 +14,13 @@ export const DEFAULTS = {
   lowLimit: 5,
   billPrefix: 'INV-',
   note: '',
+  // Printed at the bottom of every bill, one per line. The admin changes these in Settings.
+  terms: [
+    'Goods once sold will not be taken back or exchanged.',
+    'Please check the goods, sizes and quantity at the time of delivery.',
+    'Please clear the balance amount on time.',
+    'This is a computer-generated invoice.',
+  ].join('\n'),
   // Sizes for each category. The admin changes these in Settings.
   sizeSets: {
     Ladies: ['4 to 8', '5 to 9', 'Oversize', 'Cut size'],

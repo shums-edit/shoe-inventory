@@ -225,8 +225,15 @@ button.li:hover {
   padding: 6px 0;
   border-bottom: 1px dashed var(--line);
 }
+.line-actions .row {
+  flex-wrap: nowrap;
+}
 .line-actions .row > span:first-child {
-  flex: 1 1 200px;
+  flex: 1 1 0;
+  min-width: 0;
+}
+.line-actions .row .err {
+  flex-basis: auto;
 }
 .ledger-table {
   min-width: 0;
@@ -252,4 +259,15 @@ button.li:hover {
 }
 dialog:has(.ledger-table) {
   width: min(860px, calc(100vw - 20px));
+}
+
+/* Keep wide bill tables scrolling inside their box on phones, not stretching the page */
+.two > *,
+.panel {
+  min-width: 0;
+}
+.bill-table td:nth-child(3),
+.bill-table td:nth-child(4),
+.bill-table td.num {
+  white-space: nowrap;
 }

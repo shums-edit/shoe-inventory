@@ -5,8 +5,8 @@ import { D, log, stamp, tx } from '../core/database.js';
 import { S } from '../core/state.js';
 import { serverTimestamp } from '../../firebase/firebase.js';
 
-// Discounts are fixed rupee amounts: one for "all items" and/or one per code in the bill.
-// Older bills kept a single number; it counts as an "all items" discount.
+// Discounts are given per pair on each item (line.dpp). Bills made before that kept discounts as a list
+// ("all items" or one code), or as a single number; those still count the same way.
 export const toDiscList = (d, note = '') =>
   Array.isArray(d)
     ? d.filter((x) => x && x.target && +x.amount > 0)
@@ -15,7 +15,9 @@ export const toDiscList = (d, note = '') =>
       : [];
 export const discOf = (b) => (b.discounts ? toDiscList(b.discounts) : toDiscList(b.discount, b.discountNote));
 
-const lineAmount = (l) => r2((l.qty - total(l.ret)) * l.rate);
+export const lineAmount = (l) => r2((l.qty - total(l.ret)) * l.rate);
+// Discount on an item: discount per pair × pairs still sold (returns reduce it by themselves).
+export const lineDiscount = (l) => r2((l.qty - total(l.ret)) * (+l.dpp || 0));
 
 // Amount of each code in the bill (after returns), used for per-code discounts.
 export const codeAmounts = (lines) => {
@@ -43,17 +45,30 @@ export function billMath(lines, gst, discounts = [], misc = 0) {
       if (a > 0) (amt.set(d, a), (codeDisc = r2(codeDisc + a)));
     }
   const all = list.find((d) => d.target === 'all');
-  const allDisc = all ? Math.max(0, Math.min(r2(+all.amount), r2(sub - codeDisc))) : 0;
+  const allDisc = all ? Math.max(0, Math.min(r2(+all.amount), r2(sub - codeDisc))) : 0; // older bills only
   if (allDisc > 0) amt.set(all, allDisc);
   const applied = list
     .filter((d) => amt.has(d))
     .map((d) => ({ target: d.target, amount: amt.get(d), note: d.note || '' }));
-  const disc = r2(codeDisc + allDisc);
+  const itemDisc = r2(lines.reduce((a, l) => a + lineDiscount(l), 0));
+  const disc = r2(itemDisc + codeDisc + allDisc);
   const extra = Math.max(0, r2(+misc || 0));
   const taxable = r2(sub - disc + extra);
   const half = gst?.on ? r2((taxable * gst.rate) / 200) : 0;
   const tax = !gst?.on ? 0 : gst.inter ? r2((taxable * gst.rate) / 100) : r2(half * 2);
-  return { sub, disc, codeDisc, allDisc, applied, misc: extra, taxable, half, tax, net: r2(taxable + tax) };
+  return {
+    sub,
+    disc,
+    itemDisc,
+    codeDisc,
+    allDisc,
+    applied,
+    misc: extra,
+    taxable,
+    half,
+    tax,
+    net: r2(taxable + tax),
+  };
 }
 
 // "Rs 200 discount on 111-429 (note), Rs 500 discount on all items"
@@ -137,7 +152,7 @@ export async function saveBill(ref, b) {
     log(
       t,
       'Sale',
-      `Bill ${billNo} to ${b.client.name}: ${pairs(qty)}, ${rs(m.net)}${m.disc ? ` after ${discText(m.applied)}` : ''}${m.misc ? `, with ${rs(m.misc)} other charges${miscOf(b).note ? ' (' + miscOf(b).note + ')' : ''}` : ''}, paid ${rs(b.paid)}. ${b.lines.map((l) => `${shoe(l)}: ${sizeText(l.sizes)}`).join('; ')}`,
+      `Bill ${billNo} to ${b.client.name}: ${pairs(qty)}, ${rs(m.net)}${m.disc ? ` after ${rs(m.disc)} discount` : ''}${m.misc ? `, with ${rs(m.misc)} other charges${miscOf(b).note ? ' (' + miscOf(b).note + ')' : ''}` : ''}, paid ${rs(b.paid)}. ${b.lines.map((l) => `${shoe(l)}: ${sizeText(l.sizes)}${l.dpp ? ` (discount ${rs(l.dpp)} per pair)` : ''}`).join('; ')}`,
     );
     out = { id: ref.id, ...sale };
   });

@@ -71,7 +71,6 @@ The app must run from a web address (GitHub Pages or VS Code Live Server). Openi
 | `js/pages/ledger/client.js` | One client in the Ledger: bills and payments date by date. |
 | `js/data/bill-rows.js` | Bill table rows, one per size (used by the bill PDF and the billing screen). |
 | `js/pages/ledger/calendar.js` | Day-by-day calendar for Invested, Sold and Discount. |
-| `js/components/discount-rows.js` | Discount rows in a bill (all items or one code). |
 | `js/backup/excel-export.js` | Download all data: Excel files in Inventory, Purchase, Sale and Ledger folders. |
 | `js/core/password.js` | Scrambles the 10-digit history delete password. |
 | `js/data/security-actions.js` | Setting the delete password (owner only). |
