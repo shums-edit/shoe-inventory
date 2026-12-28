@@ -1,6 +1,6 @@
 // Bill totals and GST, saving bills, payments, returns and cancelling.
 
-import { key, pairs, r2, rs, shoe, sizeText, stop, total } from '../core/helpers.js';
+import { key, pairs, r2, rs, shoe, showDate, sizeText, stop, total } from '../core/helpers.js';
 import { D, log, stamp, tx } from '../core/database.js';
 import { S } from '../core/state.js';
 import { serverTimestamp } from '../../firebase/firebase.js';
@@ -177,6 +177,26 @@ export async function addPayment(id, amount, mode, date, refund) {
       refund
         ? `Refunded ${rs(amount)} to ${b.client.name} (${mode}) for bill ${b.billNo}`
         : `Received ${rs(amount)} from ${b.client.name} (${mode}) for bill ${b.billNo}. Still due ${rs(balance(b.net, paid).due)}`,
+    );
+  });
+}
+
+// Admins only: delete a payment typed by mistake. The bill's paid and due go back to what they were.
+// `was` is the payment as shown on screen, so a payment changed meanwhile is never deleted by mistake.
+export async function deletePayment(id, i, was) {
+  await tx(async (t) => {
+    const ref = D('sales', id),
+      b = (await t.get(ref)).data(),
+      p = b?.payments?.[i];
+    if (!p || p.amount !== was.amount || p.date !== was.date || (p.at || 0) !== (was.at || 0))
+      stop('This payment has changed. Close the bill and open it again.');
+    const payments = b.payments.filter((_, k) => k !== i),
+      paid = r2(payments.reduce((a, x) => a + x.amount, 0));
+    t.update(ref, { payments, paid, ...balance(b.net, paid) });
+    log(
+      t,
+      'Payment deleted',
+      `Deleted ${p.amount < 0 ? 'refund' : 'payment'} of ${rs(Math.abs(p.amount))} (${p.mode}, ${showDate(p.date)}) on bill ${b.billNo} of ${b.client.name}. Paid now ${rs(paid)}, ${balance(b.net, paid).refund ? `to refund ${rs(balance(b.net, paid).refund)}` : `due ${rs(balance(b.net, paid).due)}`}`,
     );
   });
 }

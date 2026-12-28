@@ -126,9 +126,11 @@ service cloud.firestore {
         && request.resource.data.paid >= 0
         && request.resource.data.paid <= request.resource.data.net
         && request.resource.data.discount >= 0);
+      // Staff can only add one payment at a time. Only admins can delete a payment.
       allow update: if isAdmin() || (isStaff()
         && resource.data.status == 'active'
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['payments', 'paid', 'due', 'refund'])
+        && request.resource.data.payments.size() == resource.data.payments.size() + 1
         && request.resource.data.paid > resource.data.paid
         && request.resource.data.paid <= resource.data.net
         && request.resource.data.due < resource.data.due

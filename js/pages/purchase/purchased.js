@@ -13,6 +13,7 @@ import { confirmDlg } from '../../components/dialog.js';
 import { groupLabel } from '../../core/manufacturer.js';
 import { enteredAt, payOf } from '../../data/mfr-pay.js';
 import { wireAccordion } from '../../components/accordion.js';
+import { deleteMfrPaymentDlg } from './delete-mfr-payment.js';
 
 const STEP = 30;
 let order = 'new',
@@ -28,7 +29,12 @@ function row(p, n) {
     <div class="acc-body li"><span class="small muted">Sizes ${esc(sizeText(p.sizes))}${p.billNo ? `<br>Bill no. ${esc(p.billNo)}` : ''}</span><span class="small num right">${rs(p.price)} each<br>${rs(p.amount)}${p.sellPrice ? `<br>Sell ${rs(p.sellPrice)}` : ''}</span>
     <span class="small full pay-line"><span>Bill amount <b class="num">${rs(p.amount)}</b></span><span>Paid <b class="num">${rs(pay.paid)}</b></span>${dueTag(pay)}</span>${
       pay.payments.length
-        ? `<span class="small muted full">Payments: ${pay.payments.map((x) => `${rs(x.amount)} on ${dateTime(x.date, x.at)} (${esc(x.mode)})`).join(', ')}</span>`
+        ? `<div class="small full pay-list"><span class="muted">Payments:</span>${pay.payments
+            .map(
+              (x) =>
+                `<div class="pay-item"><span class="muted">${rs(x.amount)} on ${dateTime(x.date, x.at)} (${esc(x.mode)})</span>${isAdmin() && x.pid ? `<button class="btn sm danger" data-dpay="${esc(x.pid)}">Delete payment</button>` : ''}</div>`,
+            )
+            .join('')}</div>`
         : ''
     }
     <span class="small muted full">Entered ${dateTime(p.date, p.createdAt)}, by ${esc(p.byName)}${p.note ? ' · ' + esc(p.note) : ''}</span><div class="row full">${isAdmin() ? `<button class="btn sm" data-edit="${p.id}">Edit</button>` : ''}<button class="btn sm danger" data-del="${p.id}">Delete</button></div></div></details>`;
@@ -56,6 +62,7 @@ export function purchasedList(box) {
     wireAccordion(l, (k) => (openId = k));
     const get = (id) => all.find((p) => p.id === id);
     $$('[data-edit]', l).forEach((b) => (b.onclick = () => editPurchaseDlg(get(b.dataset.edit))));
+    $$('[data-dpay]', l).forEach((b) => (b.onclick = () => deleteMfrPaymentDlg(b.dataset.dpay, b)));
     $$('[data-del]', l).forEach(
       (b) =>
         (b.onclick = async () => {

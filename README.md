@@ -50,6 +50,7 @@ The app must run from a web address (GitHub Pages or VS Code Live Server). Openi
 | `js/pages/purchase/purchased.js` | Purchased tab: numbered purchases, newest/oldest first, collapsed rows with paid and due; Edit and Delete. |
 | `js/pages/purchase/mfr-due.js` | Balance due tab: one collapsed row per manufacturer with its unpaid bills. |
 | `js/pages/purchase/mfr-payment.js` | Add payment to a manufacturer (oldest bills cleared first). |
+| `js/pages/purchase/delete-mfr-payment.js` | Admins only: delete a wrong payment to a manufacturer; its bills are due again. |
 | `js/pages/purchase/create-name.js` | Create new brand or colour, with the duplicate check. |
 | `js/pages/purchase/edit-purchase.js` | Edit an old purchase (admin only). |
 | `js/pages/sale/sale.js` | Sale page: chooses between New bill, Sold and Balance due. |

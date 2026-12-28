@@ -4,7 +4,7 @@
 
 import { getDocs, query, where } from '../../firebase/firebase.js';
 import { C, D, log, tx } from '../core/database.js';
-import { key, r2, rs, stop } from '../core/helpers.js';
+import { key, r2, rs, showDate, stop } from '../core/helpers.js';
 import { S } from '../core/state.js';
 import { groupKey, groupLabel, groupName, mfrCodeOf } from '../core/manufacturer.js';
 
@@ -109,7 +109,7 @@ function mergePayments(list) {
   list.forEach((x, i) => {
     const k = x.pid || 'x' + i;
     if (m.has(k)) m.get(k).amount = r2(m.get(k).amount + x.amount);
-    else m.set(k, { amount: x.amount, mode: x.mode, date: x.date, at: x.at || 0, byName: x.byName || '' });
+    else m.set(k, { amount: x.amount, mode: x.mode, date: x.date, at: x.at || 0, byName: x.byName || '', pid: x.pid || '' });
   });
   return [...m.values()].sort(
     (a, b) => String(a.date || '').localeCompare(String(b.date || '')) || (a.at || 0) - (b.at || 0),
@@ -156,4 +156,52 @@ export async function payManufacturer(gk, amount, mode, date) {
     result = { parts, left };
   });
   return result;
+}
+
+// Purchases that hold parts of one payment (a payment can be spread over several bills).
+export async function paymentParts(pid) {
+  const s = await getDocs(query(C('purchases'), where('paid', '>', 0)));
+  return s.docs
+    .map((d) => ({ id: d.id, ...d.data() }))
+    .filter((p) => (p.payments || []).some((x) => x.pid === pid))
+    .map((p) => ({
+      p,
+      amount: r2(p.payments.filter((x) => x.pid === pid).reduce((a, x) => a + x.amount, 0)),
+    }))
+    .sort((a, b) => oldestFirst(a.p, b.p));
+}
+
+// Admins only: delete a payment to a manufacturer typed by mistake. Every bill it cleared is due again.
+export async function deleteMfrPayment(pid) {
+  const parts = await paymentParts(pid);
+  if (!parts.length) stop('This payment was already deleted.');
+  await tx(async (t) => {
+    const docs = await Promise.all(parts.map((x) => t.get(D('purchases', x.p.id))));
+    const list = docs
+      .filter((d) => d.exists())
+      .map((d) => ({ id: d.id, ...d.data() }))
+      .filter((p) => (p.payments || []).some((x) => x.pid === pid));
+    if (!list.length) stop('This payment was already deleted.');
+    let total = 0,
+      first = null;
+    const out = [];
+    for (const p of list) {
+      const mine = p.payments.filter((x) => x.pid === pid),
+        back = r2(mine.reduce((a, x) => a + x.amount, 0)),
+        paid = r2(p.paid - back);
+      first = first || mine[0];
+      total = r2(total + back);
+      t.update(D('purchases', p.id), {
+        payments: p.payments.filter((x) => x.pid !== pid),
+        paid,
+        due: r2(p.amount - paid),
+      });
+      out.push(`${rs(back)} on ${billWord(p)}`);
+    }
+    log(
+      t,
+      'Payment deleted',
+      `Deleted payment of ${rs(total)} to ${groupLabel(list[0])} (${first.mode}, ${showDate(first.date)}). Due again: ${out.join('; ')}`,
+    );
+  });
 }

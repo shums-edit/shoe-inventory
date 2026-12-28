@@ -403,3 +403,17 @@ details.acc > summary .full {
 .ledger-table th.sn {
   color: inherit;
 }
+
+/* Payment lines with a Delete button (admins) */
+.pay-list {
+  display: grid;
+  gap: 4px;
+  margin-top: 4px;
+}
+.pay-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
