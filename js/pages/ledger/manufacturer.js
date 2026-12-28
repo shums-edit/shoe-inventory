@@ -14,6 +14,7 @@ export function manufacturerDlg(g, rangeText) {
     ${moneyTable(
       g.bills.map((b) => ({
         date: b.date,
+        at: b.at,
         billNo: b.billNo,
         note: b.billNo ? '' : esc(b.purchases.map((p) => p.code || p.brand || p.colour).join(', ')),
         amount: b.amount,

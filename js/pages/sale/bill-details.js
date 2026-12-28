@@ -5,7 +5,7 @@ import { onSnapshot } from '../../../firebase/firebase.js';
 import { D } from '../../core/database.js';
 import { busy, friendly, toast } from '../../components/messages.js';
 import { billTotals, miscOf, putBack } from '../../data/bill-actions.js';
-import { $, $$, esc, pairs, rs, showDate, total } from '../../core/helpers.js';
+import { $, $$, dateTime, esc, pairs, rs, showDate, total } from '../../core/helpers.js';
 import { sumRows } from './new-bill.js';
 import { isAdmin } from '../../core/state.js';
 import { printBill, shareBill } from '../../bill-pdf/share-print.js';
@@ -34,7 +34,7 @@ export function billDlg(id) {
       `<h2>Bill ${esc(b.billNo)} ${x ? '<span class="pill bad">Cancelled</span>' : ''}</h2><p><b>${esc(b.client.name)}</b>${b.client.phone ? ' · ' + esc(b.client.phone) : ''}</p><p class="muted small">${showDate(b.date)}, made by ${esc(b.byName)}${x ? `. Cancelled by ${esc(b.cancelledBy)}` : ''}</p>
       <div style="margin:12px 0">${billTableHtml(b.lines)}</div>
       <div class="sum">${x ? `<span>Bill was</span><span class="right num">${rs(b.gross)}</span>` : sumRows(b.lines, b.gst, m, miscOf(b).note) + `<b>Bill total</b><b class="right num big">${rs(b.net)}</b>`}<span>Paid</span><span class="right num">${rs(b.paid)}</span>${b.refund > 0 ? `<b class="bad">To refund to client</b><b class="right num bad">${rs(b.refund)}</b>` : `<b>Balance due</b><b class="right num">${rs(b.due)}</b>`}</div>
-      ${b.payments.length ? `<p style="margin-top:14px;font-weight:700">Payments</p>${b.payments.map((p) => `<div class="row small" style="justify-content:space-between"><span>${showDate(p.date)}, ${p.amount < 0 ? 'refund, ' : ''}${esc(p.mode)}, by ${esc(p.byName)}</span><span class="num">${rs(p.amount)}</span></div>`).join('')}` : ''}
+      ${b.payments.length ? `<p style="margin-top:14px;font-weight:700">Payments</p>${b.payments.map((p) => `<div class="row small" style="justify-content:space-between"><span>${dateTime(p.date, p.at)}, ${p.amount < 0 ? 'refund, ' : ''}${esc(p.mode)}, by ${esc(p.byName)}</span><span class="num">${rs(p.amount)}</span></div>`).join('')}` : ''}
       <div class="actions"><button class="btn go" data-a="share">Share on WhatsApp</button><button class="btn" data-a="print">Print</button><button class="btn" data-a="pdf">Download PDF</button></div>
       <div class="actions">${b.due > 0 ? '<button class="btn" data-a="pay">Add payment</button>' : ''}${isAdmin() ? `${b.refund > 0 ? '<button class="btn" data-a="refund">Record refund</button>' : ''}${!x ? `<button class="btn" data-a="disc">Change discount</button>` : ''}${!x && b.net > 0 ? '<button class="btn" data-a="ret">Return shoes</button>' : ''}${!x ? '<button class="btn danger" data-a="cancel">Cancel bill</button>' : ''}` : ''}<button class="btn danger" data-a="del">Delete bill</button></div>`;
     const act = {

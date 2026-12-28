@@ -143,7 +143,7 @@ export async function saveBill(ref, b) {
       paid: b.paid,
       ...balance(m.net, b.paid),
       status: 'active',
-      payments: b.paid > 0 ? [{ amount: b.paid, mode: b.mode, date: b.date, byName: S.me.name }] : [],
+      payments: b.paid > 0 ? [{ amount: b.paid, mode: b.mode, date: b.date, at: Date.now(), byName: S.me.name }] : [],
       ...stamp(),
     };
     t.set(ref, sale);
@@ -167,7 +167,7 @@ export async function addPayment(id, amount, mode, date, refund) {
       stop(`The amount can't be more than ${rs(refund ? b.refund : b.due)}.`);
     const paid = r2(b.paid + (refund ? -amount : amount));
     t.update(ref, {
-      payments: [...b.payments, { amount: refund ? -amount : amount, mode, date, byName: S.me.name }],
+      payments: [...b.payments, { amount: refund ? -amount : amount, mode, date, at: Date.now(), byName: S.me.name }],
       paid,
       ...balance(b.net, paid),
     });

@@ -37,7 +37,8 @@ The app must run from a web address (GitHub Pages or VS Code Live Server). Openi
 | `js/components/pick-list.js` | Search box with suggestions. Only listed options can be chosen. |
 | `js/components/size-boxes.js` | The row of size boxes used in Purchase and Sale. |
 | `js/components/tabs.js` | The tab buttons at the top of Purchase, Sale and Admin. |
-| `js/components/money-table.js` | Bill-by-bill table: Date, Bill no., Bill amount, Paid, Due, with totals. |
+| `js/components/money-table.js` | Bill-by-bill table: #, Date and time, Bill no., Bill amount, Paid, Due, with totals. |
+| `js/components/accordion.js` | Collapsed rows: tap to open, one open at a time. |
 | `js/data/purchase-actions.js` | Saving, editing and deleting purchases, with the stock change. |
 | `js/data/discount-actions.js` | Changing the discount on a saved bill (admin only). |
 | `js/pages/sale/edit-discount.js` | Admin window to change a bill's discount and remark. |
@@ -46,8 +47,8 @@ The app must run from a web address (GitHub Pages or VS Code Live Server). Openi
 | `js/pages/layout.js` | Top bar, menu, moving between pages, and live updates. |
 | `js/pages/inventory.js` | Inventory page: stock cards, filters and low-stock alert. |
 | `js/pages/purchase/purchase.js` | Purchase page: tabs, and the New purchase form (manufacturer, bill no., paid now). |
-| `js/pages/purchase/purchased.js` | Purchased tab: every purchase with paid and due; Edit and Delete. |
-| `js/pages/purchase/mfr-due.js` | Balance due tab: what is still to be paid to each manufacturer. |
+| `js/pages/purchase/purchased.js` | Purchased tab: numbered purchases, newest/oldest first, collapsed rows with paid and due; Edit and Delete. |
+| `js/pages/purchase/mfr-due.js` | Balance due tab: one collapsed row per manufacturer with its unpaid bills. |
 | `js/pages/purchase/mfr-payment.js` | Add payment to a manufacturer (oldest bills cleared first). |
 | `js/pages/purchase/create-name.js` | Create new brand or colour, with the duplicate check. |
 | `js/pages/purchase/edit-purchase.js` | Edit an old purchase (admin only). |

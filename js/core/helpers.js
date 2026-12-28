@@ -57,6 +57,15 @@ export const showDate = (s) =>
     ? new Date(s + 'T00:00').toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })
     : '';
 
+// Time of day from a saved timestamp (Firestore time or milliseconds), like "4:35 PM".
+export const clock = (t) => {
+  const d = t?.toDate ? t.toDate() : typeof t === 'number' ? new Date(t) : null;
+  return d && !Number.isNaN(d.getTime()) ? d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }) : '';
+};
+
+// "28 Dec 2026, 4:35 PM", or just the date when no time was saved.
+export const dateTime = (date, t) => showDate(date) + (clock(t) ? ', ' + clock(t) : '');
+
 export const showTime = (t) =>
   t?.toDate
     ? t.toDate().toLocaleString('en-IN', {

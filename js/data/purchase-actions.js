@@ -85,7 +85,7 @@ export async function savePurchase(ref, p) {
       paid: paidNow,
       due: r2(amount - paidNow),
       payments: paidNow
-        ? [{ amount: paidNow, mode: p.payMode || 'Cash', date: p.date, byName: S.me.name, pid: ref.id }]
+        ? [{ amount: paidNow, mode: p.payMode || 'Cash', date: p.date, at: Date.now(), byName: S.me.name, pid: ref.id }]
         : [],
       date: p.date,
       note: p.note,

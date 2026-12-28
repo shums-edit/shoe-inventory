@@ -1,7 +1,7 @@
 // One client in the Ledger: their bills, one row each, with paid and due. Tap a bill for its shoes.
 
 import { openDlg } from '../../components/dialog.js';
-import { esc, pairs, rs, showDate, total } from '../../core/helpers.js';
+import { dateTime, esc, pairs, rs, total } from '../../core/helpers.js';
 import { moneyTable, wireRows } from '../../components/money-table.js';
 import { groupLabel } from '../../core/manufacturer.js';
 import { lineAmount, lineDiscount } from '../../data/bill-actions.js';
@@ -14,6 +14,7 @@ export function clientDlg(c, rangeText) {
     ${moneyTable(
       c.bills.map((x) => ({
         date: x.date,
+        at: x.bill.createdAt,
         billNo: x.billNo,
         note: x.cancelled ? 'Cancelled' : '',
         amount: x.amount,
@@ -31,7 +32,7 @@ function clientBillDlg(x) {
     row = (a, v) => `<span>${a}</span><b class="right num">${v}</b>`,
     lines = b.lines.filter((l) => l.qty - total(l.ret) > 0);
   openDlg(
-    `<h2>Bill ${esc(b.billNo)}</h2><p class="muted">${esc(b.client.name)} · ${showDate(b.date)}${x.cancelled ? ' · Cancelled' : ''}</p>
+    `<h2>Bill ${esc(b.billNo)}</h2><p class="muted">${esc(b.client.name)} · ${dateTime(b.date, b.createdAt)}${x.cancelled ? ' · Cancelled' : ''}</p>
     <div class="sum" style="margin:10px 0 16px">${row('Bill amount', rs(x.amount))}${row('Paid', rs(x.paid))}${row('Due', rs(x.due))}${x.refund ? row('To refund', rs(x.refund)) : ''}</div>
     <h3 class="lh">Shoes in this bill</h3>${
       lines.length
@@ -48,7 +49,7 @@ function clientBillDlg(x) {
         ? `<div class="table-wrap"><table class="bill-table ledger-table"><thead><tr><th>Date</th><th>Paid by</th><th class="right">Amount</th></tr></thead><tbody>${b.payments
             .map(
               (p) =>
-                `<tr><td>${showDate(p.date)}</td><td>${p.amount < 0 ? 'Refund · ' : ''}${esc(p.mode)}</td><td class="right num">${rs(p.amount)}</td></tr>`,
+                `<tr><td>${dateTime(p.date, p.at)}</td><td>${p.amount < 0 ? 'Refund · ' : ''}${esc(p.mode)}</td><td class="right num">${rs(p.amount)}</td></tr>`,
             )
             .join('')}</tbody></table></div>`
         : '<p class="muted">Nothing paid yet.</p>'

@@ -324,3 +324,82 @@ dialog:has(.ledger-table) {
     padding: 5px 4px;
   }
 }
+.money-table .sn {
+  width: 1%;
+  white-space: nowrap;
+  color: var(--ink2);
+}
+
+/* Collapsed rows: tap to open, one open at a time */
+.acc-list {
+  display: grid;
+  gap: 8px;
+}
+details.acc {
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+}
+details.acc > summary {
+  list-style: none;
+  cursor: pointer;
+  padding: 12px 40px 12px 14px;
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 2px 10px;
+  align-items: center;
+}
+details.acc > summary::-webkit-details-marker {
+  display: none;
+}
+details.acc > summary::after {
+  content: '';
+  position: absolute;
+  right: 16px;
+  top: 50%;
+  width: 8px;
+  height: 8px;
+  border-right: 2px solid var(--ink2);
+  border-bottom: 2px solid var(--ink2);
+  transform: translateY(-70%) rotate(45deg);
+  transition: transform 0.15s;
+}
+details.acc[open] > summary::after {
+  transform: translateY(-30%) rotate(-135deg);
+}
+details.acc[open] > summary {
+  border-bottom: 1px solid var(--line);
+}
+/* serial number like #12 */
+.sn-tag {
+  color: var(--brand);
+  font-weight: 700;
+  margin-right: 6px;
+}
+details.acc > summary .full {
+  grid-column: 1 / -1;
+}
+.acc-body {
+  padding: 12px 14px 14px;
+}
+.acc-body.li {
+  border: 0;
+  border-radius: 0;
+}
+.sort-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+.sort-row .btn[aria-pressed='true'] {
+  background: var(--brand);
+  color: #fff;
+  border-color: var(--brand);
+}
+.money-table th.sn,
+.ledger-table th.sn {
+  color: inherit;
+}

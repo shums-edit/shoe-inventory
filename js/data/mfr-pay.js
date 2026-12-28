@@ -10,6 +10,9 @@ import { groupKey, groupLabel, groupName, mfrCodeOf } from '../core/manufacturer
 
 const ms = (x) => (x?.toMillis ? x.toMillis() : x?.seconds ? x.seconds * 1000 : 0);
 
+// When a document was entered, in milliseconds. One still being saved counts as the newest.
+export const enteredAt = (d) => (d.createdAt ? ms(d.createdAt) || Number.MAX_SAFE_INTEGER : Number.MAX_SAFE_INTEGER);
+
 // Purchases saved before payments existed have no paid or due: they count as fully paid.
 export const payOf = (p) =>
   typeof p.due === 'number'
@@ -62,6 +65,7 @@ export function mfrGroups(purchases) {
         key: gk + '|' + bk,
         billNo: p.billNo || '',
         date: p.date || '',
+        at: p.createdAt || null,
         purchases: [],
         payments: [],
         amount: 0,
@@ -71,7 +75,10 @@ export function mfrGroups(purchases) {
       });
     const b = g.bills.get(bk);
     b.purchases.push(p);
-    if (p.date && p.date < b.date) b.date = p.date;
+    if (p.date && p.date < b.date) {
+      b.date = p.date;
+      b.at = p.createdAt || null;
+    }
     b.amount = r2(b.amount + (+p.amount || 0));
     b.paid = r2(b.paid + pay.paid);
     b.due = r2(b.due + pay.due);
@@ -102,9 +109,11 @@ function mergePayments(list) {
   list.forEach((x, i) => {
     const k = x.pid || 'x' + i;
     if (m.has(k)) m.get(k).amount = r2(m.get(k).amount + x.amount);
-    else m.set(k, { amount: x.amount, mode: x.mode, date: x.date, byName: x.byName || '' });
+    else m.set(k, { amount: x.amount, mode: x.mode, date: x.date, at: x.at || 0, byName: x.byName || '' });
   });
-  return [...m.values()].sort((a, b) => String(a.date || '').localeCompare(String(b.date || '')));
+  return [...m.values()].sort(
+    (a, b) => String(a.date || '').localeCompare(String(b.date || '')) || (a.at || 0) - (b.at || 0),
+  );
 }
 
 // The bill words used in History: "D-245" or the item when there is no bill no.
@@ -117,7 +126,8 @@ export async function payManufacturer(gk, amount, mode, date) {
   const s = await getDocs(query(C('purchases'), where('due', '>', 0))),
     ids = s.docs.filter((d) => groupKey(d.data()) === gk).map((d) => d.id);
   if (!ids.length) stop('Nothing is due to this manufacturer.');
-  const pid = Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+  const at = Date.now(),
+    pid = at.toString(36) + Math.random().toString(36).slice(2, 7);
   let result;
   await tx(async (t) => {
     const docs = await Promise.all(ids.map((id) => t.get(D('purchases', id))));
@@ -131,7 +141,7 @@ export async function payManufacturer(gk, amount, mode, date) {
     const parts = allocate(list, amount);
     for (const { p, part, dueAfter } of parts)
       t.update(D('purchases', p.id), {
-        payments: [...(p.payments || []), { amount: part, mode, date, byName: S.me.name, pid }],
+        payments: [...(p.payments || []), { amount: part, mode, date, at, byName: S.me.name, pid }],
         paid: r2(p.paid + part),
         due: dueAfter,
       });
