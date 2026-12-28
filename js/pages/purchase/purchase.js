@@ -1,6 +1,6 @@
-// Purchase page: the form and the purchase record.
+// Purchase page: New purchase (the form), Purchased (the record) and Balance due (owed to manufacturers).
 
-import { C, D } from '../../core/database.js';
+import { D } from '../../core/database.js';
 import {
   $,
   $$,
@@ -13,35 +13,49 @@ import {
   plain,
   r2,
   rs,
-  shoe,
-  showDate,
-  sizeText,
   today,
   total,
 } from '../../core/helpers.js';
 import { combo } from '../../components/pick-list.js';
-import { CATEGORIES, S, catSizes, isAdmin, liveItems, orderSizes } from '../../core/state.js';
+import { CATEGORIES, S, catSizes, liveItems, orderSizes } from '../../core/state.js';
 import { askName } from './create-name.js';
 import { readSizes, sizeInputs } from '../../components/size-boxes.js';
-import { busy, friendly, toast } from '../../components/messages.js';
+import { busy, toast } from '../../components/messages.js';
 import { savePurchase } from '../../data/purchase-actions.js';
-import { binPurchase } from '../../data/bin-actions.js';
 import { go } from '../layout.js';
-import { limit, onSnapshot, orderBy, query } from '../../../firebase/firebase.js';
-import { editPurchaseDlg } from './edit-purchase.js';
-import { confirmDlg } from '../../components/dialog.js';
-import { groupLabel, mfrByCode, mfrCodeOf, validCode } from '../../core/manufacturer.js';
+import { segs, wireSegs } from '../../components/tabs.js';
+import { mfrByCode, mfrCodeOf, validCode } from '../../core/manufacturer.js';
+import { purchasedList } from './purchased.js';
+import { mfrDueList } from './mfr-due.js';
 
 export let buy;
 
 export function purchaseView(m) {
+  const sub = S.sub.purchase || 'new';
+  buy = null;
+  m.innerHTML = `<div class="head"><h1>Purchase</h1><span class="muted">Adds pairs to the inventory</span></div>${segs(
+    'purchase',
+    [
+      ['new', 'New purchase'],
+      ['bought', 'Purchased'],
+      ['due', 'Balance due'],
+    ],
+    sub,
+  )}<div id="purchase"></div>`;
+  wireSegs('purchase');
+  const b = $('#purchase');
+  sub === 'new' ? purchaseForm(b) : sub === 'bought' ? purchasedList(b) : mfrDueList(b);
+}
+
+function purchaseForm(box) {
   buy = { ref: D('purchases'), category: '', brand: '', newBrand: false, colour: '', vals: {} };
-  m.innerHTML = `<div class="head"><h1>Purchase</h1><span class="muted">Adds pairs to the inventory</span></div><div class="two"><form class="panel" id="buyForm" novalidate>
+  box.innerHTML = `<form class="panel buy-panel" id="buyForm" novalidate>
     <div class="f" style="margin-bottom:14px"><span>Category</span><div class="seg cat-pick" id="bCat" style="margin:0">${CATEGORIES.map((c) => `<button type="button" data-cat="${c}" aria-pressed="false">${c}</button>`).join('')}</div></div>
     <div class="grid"><div class="f"><span>Brand <i>(optional)</i></span><div id="bBrand" data-label="Brand"></div></div>
     <div class="f"><span>Colour</span><div id="bColour" data-label="Colour"></div></div>
     <label class="f"><span>Code <i>(optional, like 111-429)</i></span><input name="code" maxlength="30" list="codes" autocomplete="off" placeholder="111-429"><datalist id="codes"></datalist></label>
-    <label class="f"><span>Manufacturer name <i>(optional)</i></span><input name="mfr" maxlength="60" list="mfrs" autocomplete="off"><datalist id="mfrs"></datalist><small class="small muted" id="mfrNote" style="display:block;margin-top:3px"></small></label>
+    <label class="f"><span>Manufacturer name</span><input name="mfr" maxlength="60" list="mfrs" autocomplete="off"><datalist id="mfrs"></datalist><small class="small muted" id="mfrNote" style="display:block;margin-top:3px"></small></label>
+    <label class="f"><span>Manufacturer's bill no. <i>(optional)</i></span><input name="billNo" maxlength="30" autocomplete="off" placeholder="Number on the manufacturer's bill"></label>
     <label class="f"><span>Price per pair (₹)</span><input name="price" data-money inputmode="decimal" autocomplete="off"></label>
     <label class="f"><span>Selling price per pair (₹) <i>(optional)</i></span><input name="sell" data-money inputmode="decimal" autocomplete="off"></label>
     <label class="f"><span>Purchase date</span><input name="date" type="date" value="${today()}" max="${today()}"></label>
@@ -49,8 +63,10 @@ export function purchaseView(m) {
     <p class="small muted" style="margin-top:8px">Enter a brand or a code (or both), so each shoe can be told apart.</p>
     <div class="row" style="margin:16px 0 6px"><b>Pairs in each size</b><span class="small muted" id="catNote"></span></div><div class="ladder" id="bSizes"></div>
     <p id="codeHint" class="small muted" style="margin-top:8px"></p><div class="sum" style="margin:14px 0"><span>Total pairs</span><b class="right num" id="bQty">0</b><span>Total amount</span><b class="right num big" id="bAmt">₹0</b></div>
-    <div class="err" role="alert" id="bErr" style="margin-bottom:8px"></div><button class="btn go wide">Save purchase</button></form>
-    <section><h2 style="margin-bottom:10px">Purchase record</h2><div id="buyList"></div></section></div>`;
+    <div class="grid"><label class="f"><span>Paid now (₹) <i>(leave empty if not paid)</i></span><input name="paidNow" data-money inputmode="decimal" autocomplete="off"><button type="button" class="link small" id="payFull" style="margin-top:4px">Paid in full</button></label>
+    <label class="f"><span>Paid by</span><select name="payMode"><option>Cash</option><option>UPI</option><option>Bank</option><option>Cheque</option></select></label></div>
+    <div class="sum" style="margin:10px 0 14px"><span>Due to the manufacturer</span><b class="right num" id="bDue">₹0</b></div>
+    <div class="err" role="alert" id="bErr" style="margin-bottom:8px"></div><button class="btn go wide">Save purchase</button></form>`;
   const f = $('#buyForm');
   const bc = combo($('#bBrand'), {
     placeholder: 'Search or create',
@@ -154,6 +170,10 @@ export function purchaseView(m) {
       }),
   );
   f.oninput = buyTotals;
+  $('#payFull').onclick = () => {
+    f.paidNow.value = r2(total(readSizes($('#bSizes'))) * (+f.price.value || 0)) || '';
+    buyTotals();
+  };
   drawBuySizes();
   f.onsubmit = (e) => {
     e.preventDefault();
@@ -162,7 +182,10 @@ export function purchaseView(m) {
       price = r2(+f.price.value || 0),
       sell = r2(+f.sell.value || 0),
       mfr = clean(f.mfr.value),
-      code = clean(f.code.value);
+      code = clean(f.code.value),
+      billNo = clean(f.billNo.value),
+      amount = r2(total(sizes) * price),
+      paidNow = r2(+f.paidNow.value || 0);
     err.textContent = !buy.category
       ? 'Choose Ladies, Gents or Kids.'
       : !buy.brand && !key(code)
@@ -171,8 +194,10 @@ export function purchaseView(m) {
           ? 'Pick a colour, or create a new one.'
           : code && !validCode(code)
             ? 'Enter a valid code with a hyphen, like 111-429 or SD-12.'
-            : !plain(code + f.note.value + mfr)
-              ? 'Use English letters in the code, manufacturer and note.'
+            : !mfr
+              ? 'Enter the manufacturer name.'
+              : !plain(code + f.note.value + mfr + billNo)
+              ? 'Use English letters in the code, manufacturer, bill no. and note.'
               : !(price > 0)
                 ? 'Enter the price per pair.'
                 : !f.date.value
@@ -181,7 +206,9 @@ export function purchaseView(m) {
                     ? "The purchase date can't be in the future."
                     : !total(sizes)
                       ? 'Enter the pairs for at least one size.'
-                      : '';
+                      : paidNow < 0 || paidNow > amount
+                        ? `Paid now can't be more than the total amount, ${rs(amount)}.`
+                        : '';
     if (err.textContent) return;
     busy($('.go', f), async () => {
       await savePurchase(buy.ref, {
@@ -193,72 +220,22 @@ export function purchaseView(m) {
         mfrCode: mfrCodeOf(code),
         manufacturer: mfr,
         sellPrice: sell,
+        billNo,
+        paidNow,
+        payMode: f.payMode.value,
         price,
         date: f.date.value,
         note: clean(f.note.value),
         sizes,
       });
       toast(`Added ${pairs(total(sizes))} to the inventory`);
-      if (S.view === 'purchase') go('purchase');
+      if (S.view === 'purchase') go('purchase', 'new');
     });
   };
-  let n = 30,
-    off;
-  const load = () => {
-    off?.();
-    off = onSnapshot(
-      query(C('purchases'), orderBy('createdAt', 'desc'), limit(n)),
-      (s) => {
-        const box = $('#buyList');
-        if (!box) return;
-        box.innerHTML = s.empty
-          ? '<div class="empty"><p>No purchases yet.</p></div>'
-          : `<div class="list-rows">${s.docs
-              .map((d) => {
-                const p = d.data();
-                return `<div class="li"><b>${esc(shoe(p))}</b><span class="side num">+${pairs(p.qty)}</span>
-      <span class="small muted">Sizes ${esc(sizeText(p.sizes))}${p.mfrCode || p.manufacturer ? `<br>${esc(groupLabel(p))}` : ''}</span><span class="small num right">${rs(p.price)} each<br>${rs(p.amount)}${p.sellPrice ? `<br>Sell ${rs(p.sellPrice)}` : ''}</span>
-      <span class="small muted full">${showDate(p.date)}, by ${esc(p.byName)}${p.note ? ' · ' + esc(p.note) : ''}</span><div class="row full">${isAdmin() ? `<button class="btn sm" data-edit="${d.id}">Edit</button>` : ''}<button class="btn sm danger" data-del="${d.id}">Delete</button></div></div>`;
-              })
-              .join(
-                '',
-              )}</div>${s.size === n ? '<button class="btn wide" id="more" style="margin-top:10px">Show older purchases</button>' : ''}`;
-        const get = (id) => ({ id, ...s.docs.find((d) => d.id === id).data() });
-        $$('[data-edit]', box).forEach((b) => (b.onclick = () => editPurchaseDlg(get(b.dataset.edit))));
-        $$('[data-del]', box).forEach(
-          (b) =>
-            (b.onclick = async () => {
-              const p = get(b.dataset.del);
-              if (
-                await confirmDlg(
-                  'Delete this purchase?',
-                  `${pairs(p.qty)} of ${esc(shoe(p))} will be taken out of the inventory. The purchase moves to the recycle bin, where an admin can restore it.`,
-                  'Delete purchase',
-                  true,
-                )
-              )
-                busy(b, async () => {
-                  await binPurchase(p.id);
-                  toast('Purchase moved to the recycle bin');
-                });
-            }),
-        );
-        const mb = $('#more', box);
-        if (mb)
-          mb.onclick = () => {
-            n += 30;
-            load();
-          };
-      },
-      (e) => toast(friendly(e), true),
-    );
-  };
-  load();
-  S.viewSubs.push(() => off());
 }
-
 export const buyItem = () =>
-  buy && S.items.find((i) => i.id === itemId(buy.category, buy.brand, $('#buyForm')?.code.value, buy.colour));
+  buy &&
+  $('#buyForm') && S.items.find((i) => i.id === itemId(buy.category, buy.brand, $('#buyForm')?.code.value, buy.colour));
 
 export const buySizes = () =>
   buy.category
@@ -311,5 +288,7 @@ export function buyTotals() {
   const f = $('#buyForm'),
     q = total(readSizes($('#bSizes')));
   $('#bQty').textContent = nf.format(q);
-  $('#bAmt').textContent = rs(r2(q * (+f.price.value || 0)));
+  const amt = r2(q * (+f.price.value || 0));
+  $('#bAmt').textContent = rs(amt);
+  $('#bDue').textContent = rs(Math.max(0, r2(amt - (+f.paidNow.value || 0))));
 }

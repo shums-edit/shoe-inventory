@@ -271,3 +271,56 @@ dialog:has(.ledger-table) {
 .bill-table td.num {
   white-space: nowrap;
 }
+
+/* Bill-by-bill tables for manufacturers and clients (Ledger, Purchase > Balance due) */
+.money-table tr.tap {
+  cursor: pointer;
+}
+.money-table tr.tap:hover td,
+.money-table tr.tap:focus td {
+  background: #f2f6ff;
+}
+.money-table tfoot td {
+  border-top: 2px solid var(--brand);
+  background: #f3f6fb;
+  padding: 7px 8px;
+}
+.money-table td.num,
+.money-table td.right {
+  white-space: nowrap;
+}
+.bad-text {
+  color: var(--bad);
+}
+.pay-line {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  align-items: center;
+  margin-top: 4px;
+}
+.buy-panel {
+  max-width: 920px;
+}
+.l-filters {
+  margin-bottom: 12px;
+}
+.l-dates {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.l-quick {
+  margin-top: 8px;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+.l-sum {
+  margin-bottom: 12px;
+}
+@media (max-width: 600px) {
+  .money-table tfoot td {
+    padding: 5px 4px;
+  }
+}

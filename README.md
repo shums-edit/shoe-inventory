@@ -36,7 +36,8 @@ The app must run from a web address (GitHub Pages or VS Code Live Server). Openi
 | `js/components/fields.js` | Password show/hide button, and number-only typing for pairs and money. |
 | `js/components/pick-list.js` | Search box with suggestions. Only listed options can be chosen. |
 | `js/components/size-boxes.js` | The row of size boxes used in Purchase and Sale. |
-| `js/components/tabs.js` | The tab buttons at the top of Sale and Admin. |
+| `js/components/tabs.js` | The tab buttons at the top of Purchase, Sale and Admin. |
+| `js/components/money-table.js` | Bill-by-bill table: Date, Bill no., Bill amount, Paid, Due, with totals. |
 | `js/data/purchase-actions.js` | Saving, editing and deleting purchases, with the stock change. |
 | `js/data/discount-actions.js` | Changing the discount on a saved bill (admin only). |
 | `js/pages/sale/edit-discount.js` | Admin window to change a bill's discount and remark. |
@@ -44,7 +45,10 @@ The app must run from a web address (GitHub Pages or VS Code Live Server). Openi
 | `js/pages/login.js` | Sign-in page. |
 | `js/pages/layout.js` | Top bar, menu, moving between pages, and live updates. |
 | `js/pages/inventory.js` | Inventory page: stock cards, filters and low-stock alert. |
-| `js/pages/purchase/purchase.js` | Purchase page: the form and the purchase record. |
+| `js/pages/purchase/purchase.js` | Purchase page: tabs, and the New purchase form (manufacturer, bill no., paid now). |
+| `js/pages/purchase/purchased.js` | Purchased tab: every purchase with paid and due; Edit and Delete. |
+| `js/pages/purchase/mfr-due.js` | Balance due tab: what is still to be paid to each manufacturer. |
+| `js/pages/purchase/mfr-payment.js` | Add payment to a manufacturer (oldest bills cleared first). |
 | `js/pages/purchase/create-name.js` | Create new brand or colour, with the duplicate check. |
 | `js/pages/purchase/edit-purchase.js` | Edit an old purchase (admin only). |
 | `js/pages/sale/sale.js` | Sale page: chooses between New bill, Sold and Balance due. |
@@ -65,10 +69,13 @@ The app must run from a web address (GitHub Pages or VS Code Live Server). Openi
 | `js/components/type-confirm.js` | The box where CLEAN ALL DATA must be typed. |
 | `js/data/history-badge.js` | The red count of new History actions on Admin. |
 | `js/core/manufacturer.js` | Manufacturer codes (the part before the hyphen) and names. |
-| `js/data/ledger-data.js` | Ledger figures: totals, each manufacturer, payment split by share. |
+| `js/data/ledger-data.js` | Ledger figures: totals, manufacturers and clients bill by bill, whose shoes went to whom, date filter. |
+| `js/data/mfr-pay.js` | Money owed to manufacturers: paid and due per purchase, bills by bill no., paying oldest first. |
 | `js/pages/ledger/ledger.js` | Ledger page (admins and owner). |
-| `js/pages/ledger/manufacturer.js` | One manufacturer's purchases and sales in the Ledger. |
-| `js/pages/ledger/client.js` | One client in the Ledger: bills and payments date by date. |
+| `js/pages/ledger/manufacturer.js` | One manufacturer in the Ledger: bills with bill amount, paid and due. |
+| `js/pages/ledger/mfr-bill.js` | One manufacturer's bill: its shoes and payments. |
+| `js/pages/ledger/sold-to.js` | Manufacturer filter in Clients: one client's purchases of that manufacturer's shoes. |
+| `js/pages/ledger/client.js` | One client in the Ledger: bills with bill amount, paid and due; tap a bill for its shoes. |
 | `js/data/bill-rows.js` | Bill table rows, one per size (used by the bill PDF and the billing screen). |
 | `js/pages/ledger/calendar.js` | Day-by-day calendar for Invested, Sold and Discount. |
 | `js/backup/excel-export.js` | Download all data: Excel files in Inventory, Purchase, Sale and Ledger folders. |

@@ -2,6 +2,7 @@
 
 import { itemId, key, pairs, r2, rs, shoe, showDate, sizeText, stop, total } from '../core/helpers.js';
 import { D, log, stamp, tx } from '../core/database.js';
+import { S } from '../core/state.js';
 
 export async function savePurchase(ref, p) {
   const id = itemId(p.category, p.brand, p.code, p.colour),
@@ -65,6 +66,8 @@ export async function savePurchase(ref, p) {
         sellPrice: 0,
         ...mfrFields,
       });
+    const amount = r2(qty * p.price),
+      paidNow = r2(Math.min(p.paidNow || 0, amount));
     t.set(ref, {
       itemId: id,
       category: p.category,
@@ -77,7 +80,13 @@ export async function savePurchase(ref, p) {
       sizes: p.sizes,
       qty,
       price: p.price,
-      amount: r2(qty * p.price),
+      amount,
+      billNo: p.billNo || '',
+      paid: paidNow,
+      due: r2(amount - paidNow),
+      payments: paidNow
+        ? [{ amount: paidNow, mode: p.payMode || 'Cash', date: p.date, byName: S.me.name, pid: ref.id }]
+        : [],
       date: p.date,
       note: p.note,
       ...stamp(),
@@ -85,7 +94,7 @@ export async function savePurchase(ref, p) {
     log(
       t,
       'Purchase',
-      `Purchased ${pairs(qty)} of ${shoe({ brand, code: p.code, colour, category: p.category })}${manufacturer ? ' from ' + manufacturer : ''} at ${rs(p.price)} each${p.sellPrice ? `, selling price ${rs(p.sellPrice)}` : ''}. Sizes: ${sizeText(p.sizes)}`,
+      `Purchased ${pairs(qty)} of ${shoe({ brand, code: p.code, colour, category: p.category })}${manufacturer ? ' from ' + manufacturer : ''} at ${rs(p.price)} each${p.sellPrice ? `, selling price ${rs(p.sellPrice)}` : ''}${p.billNo ? `, bill no. ${p.billNo}` : ''}. Sizes: ${sizeText(p.sizes)}. Amount ${rs(amount)}, ${paidNow ? `paid now ${rs(paidNow)} (${p.payMode || 'Cash'}), due ${rs(r2(amount - paidNow))}` : 'not paid yet'}`,
     );
     if (bRef && !br.exists()) log(t, 'Purchase', `Created new brand ${brand}`);
   });
@@ -115,11 +124,17 @@ export async function editPurchase(id, n) {
       ...(d.lastCost === p.price ? { lastCost: n.price } : {}),
       ...(n.sellPrice !== (p.sellPrice || 0) && n.sellPrice > 0 ? { sellPrice: n.sellPrice } : {}),
     });
+    const amount = r2(qty * n.price),
+      hasPay = typeof p.due === 'number';
+    if (hasPay && amount < p.paid)
+      stop(`${rs(p.paid)} is already paid on this purchase, so the amount can't go below that.`);
     t.update(ref, {
       sizes: n.sizes,
       qty,
       price: n.price,
-      amount: r2(qty * n.price),
+      amount,
+      billNo: n.billNo,
+      ...(hasPay ? { due: r2(amount - p.paid) } : {}),
       date: n.date,
       note: n.note,
       sellPrice: n.sellPrice,
@@ -127,7 +142,7 @@ export async function editPurchase(id, n) {
     log(
       t,
       'Edit',
-      `Edited purchase of ${shoe(p)}: was ${pairs(p.qty)} at ${rs(p.price)} (${sizeText(p.sizes)}, ${showDate(p.date)}), now ${pairs(qty)} at ${rs(n.price)} (${sizeText(n.sizes)}, ${showDate(n.date)})`,
+      `Edited purchase of ${shoe(p)}: was ${pairs(p.qty)} at ${rs(p.price)} (${sizeText(p.sizes)}, ${showDate(p.date)}), now ${pairs(qty)} at ${rs(n.price)} (${sizeText(n.sizes)}, ${showDate(n.date)})${(p.billNo || '') !== n.billNo ? `. Bill no. ${p.billNo || 'none'} → ${n.billNo || 'none'}` : ''}`,
     );
   });
 }

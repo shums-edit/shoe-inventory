@@ -238,3 +238,9 @@ input[aria-invalid="true"] {
   padding: 8px 0;
   border-bottom: 1px dashed var(--line);
 }
+@media (max-width: 480px) {
+  .seg button {
+    padding: 9px 8px;
+    font-size: 14px;
+  }
+}

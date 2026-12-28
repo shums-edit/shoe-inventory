@@ -4,9 +4,10 @@ import { getDocs } from '../../firebase/firebase.js';
 import { C } from '../core/database.js';
 import { r2, showDate, showTime, sizeText, stop, today, total } from '../core/helpers.js';
 import { S } from '../core/state.js';
-import { groupLabel, groupName, mfrCodeOf } from '../core/manufacturer.js';
+import { groupName, mfrCodeOf } from '../core/manufacturer.js';
 import { billTotals, lineAmount, lineDiscount, miscOf } from '../data/bill-actions.js';
 import { buildLedger } from '../data/ledger-data.js';
+import { payOf } from '../data/mfr-pay.js';
 
 const RUPEE = '"₹"#,##0.00';
 
@@ -117,6 +118,9 @@ export async function downloadAllData() {
               'Pairs',
               'Price per pair',
               'Amount',
+              "Manufacturer's bill no",
+              'Paid',
+              'Due',
               'Selling price',
               'Note',
               'Entered by',
@@ -134,13 +138,55 @@ export async function downloadAllData() {
               p.qty,
               p.price,
               p.amount,
+              p.billNo || '',
+              payOf(p).paid,
+              payOf(p).due,
               p.sellPrice || '',
               p.note || '',
               p.byName,
               showTime(p.createdAt),
             ]),
           ],
-          ['Price per pair', 'Amount', 'Selling price'],
+          ['Price per pair', 'Amount', 'Paid', 'Due', 'Selling price'],
+          true,
+        ),
+      ],
+      [
+        'Manufacturer payments',
+        sheet(
+          [
+            ['Payment date', 'Manufacturer code', 'Manufacturer', "Manufacturer's bill no", 'Purchase date', 'Shoe', 'Amount', 'Paid by', 'Entered by'],
+            ...purchases
+              .flatMap((p) => payOf(p).payments.map((x) => ({ p, x })))
+              .sort((a, b) => a.x.date.localeCompare(b.x.date))
+              .map(({ p, x }) => [
+                showDate(x.date),
+                mcode(p),
+                groupName(p),
+                p.billNo || '',
+                showDate(p.date),
+                [p.code || p.brand || '', p.colour].filter(Boolean).join(' · '),
+                x.amount,
+                x.mode,
+                x.byName || '',
+              ]),
+          ],
+          ['Amount'],
+          true,
+        ),
+      ],
+      [
+        'Due to manufacturers',
+        sheet(
+          [
+            ['Manufacturer code', 'Manufacturer', 'Bill date', "Manufacturer's bill no", 'Bill amount', 'Paid', 'Due'],
+            ...L.groups.flatMap((g) =>
+              g.bills
+                .filter((b) => b.due > 0)
+                .map((b) => [g.code, g.name, showDate(b.date), b.billNo, b.amount, b.paid, b.due]),
+            ),
+          ],
+          ['Bill amount', 'Paid', 'Due'],
           true,
         ),
       ],
@@ -369,153 +415,44 @@ export async function downloadAllData() {
     ]),
   );
 
-  // ---- Ledger: one file: Summary, Details, Clients, Overall ----
+  // ---- Ledger: one file: Manufacturers, Manufacturer bills, Clients, Client bills, Sold by manufacturer, Overall ----
   const t = L.totals,
-    detail = [],
-    clientRows = [];
-  for (const g of L.groups)
-    for (const e of g.entries)
-      detail.push(
-        e.kind === 'purchase'
-          ? [
-              e.date,
-              showDate(e.date),
-              'Purchase',
-              g.code,
-              g.name,
-              '',
-              '',
-              e.p.code || e.p.brand || '',
-              `${e.p.colour} · ${sizeText(e.p.sizes)}`,
-              e.p.qty,
-              e.p.amount,
-              '',
-              '',
-              '',
-              e.balance,
-            ]
-          : e.kind === 'sale'
-            ? [
-                e.date,
-                showDate(e.date),
-                'Sale',
-                g.code,
-                g.name,
-                e.bill.billNo,
-                e.bill.client.name,
-                e.codes.join(', '),
-                '',
-                e.pairs,
-                '',
-                e.share,
-                e.discount,
-                '',
-                e.balance,
-              ]
-            : [
-                e.date,
-                showDate(e.date),
-                e.amount < 0 ? 'Refund' : 'Received',
-                g.code,
-                g.name,
-                e.bill.billNo,
-                e.bill.client.name,
-                '',
-                '',
-                '',
-                '',
-                '',
-                '',
-                e.amount,
-                e.balance,
-              ],
-      );
-  for (const c of L.clients)
-    for (const e of c.entries)
-      clientRows.push(
-        e.kind === 'bill'
-          ? [
-              c.name,
-              c.phone,
-              showDate(e.date),
-              e.cancelled ? 'Cancelled bill' : 'Bill',
-              e.bill.billNo,
-              e.amount,
-              e.discount,
-              '',
-              e.balance,
-            ]
-          : [
-              c.name,
-              c.phone,
-              showDate(e.date),
-              e.amount < 0 ? 'Refund' : 'Payment',
-              e.bill.billNo,
-              '',
-              '',
-              e.amount,
-              e.balance,
-            ],
-      );
+    shoes = (b) => [...new Set(b.purchases.map((p) => [p.code || p.brand || '', p.colour].filter(Boolean).join(' ')))].join(', ');
   zip.file(
     'Ledger/Ledger.xlsx',
     book([
       [
-        'Summary',
+        'Manufacturers',
         sheet(
           [
-            [
-              'Manufacturer code',
-              'Manufacturer',
-              'Invested',
-              'Pairs bought',
-              'Sold (before discount)',
-              'Discount on its codes',
-              'Received',
-              'Due',
-              'Pairs sold',
-              'Pairs in stock',
-            ],
-            ...L.groups.map((g) => [
-              g.code,
-              g.name || (g.code ? '' : groupLabel({})),
-              g.invested,
-              g.pairsBought,
-              g.billed,
-              g.discount,
-              g.paid,
-              g.due,
-              g.pairsSold,
-              g.stock,
-            ]),
+            ['Manufacturer code', 'Manufacturer', 'Bills', 'Pairs bought', 'Total bill amount', 'Total paid', 'Total due'],
+            ...L.groups.map((g) => [g.code, g.name || g.label, g.bills.length, g.pairs, g.amount, g.paid, g.due]),
           ],
-          ['Invested', 'Sold (before discount)', 'Discount on its codes', 'Received', 'Due'],
+          ['Total bill amount', 'Total paid', 'Total due'],
           true,
         ),
       ],
       [
-        'Details',
+        'Manufacturer bills',
         sheet(
           [
-            [
-              'Date',
-              'Type',
-              'Manufacturer code',
-              'Manufacturer',
-              'Bill no',
-              'Client',
-              'Code',
-              'Colour and sizes',
-              'Pairs',
-              'Invested',
-              'Bill share',
-              'Discount',
-              'Received',
-              'Due left',
-            ],
-            ...detail.map((r) => r.slice(1)),
+            ['Manufacturer code', 'Manufacturer', 'Date', "Manufacturer's bill no", 'Shoes', 'Pairs', 'Bill amount', 'Paid', 'Due', 'Payments'],
+            ...L.groups.flatMap((g) =>
+              g.bills.map((b) => [
+                g.code,
+                g.name || g.label,
+                showDate(b.date),
+                b.billNo,
+                shoes(b),
+                b.pairs,
+                b.amount,
+                b.paid,
+                b.due,
+                b.payments.map((x) => `${x.amount} on ${showDate(x.date)} (${x.mode})`).join('; '),
+              ]),
+            ),
           ],
-          ['Invested', 'Bill share', 'Discount', 'Received', 'Due left'],
+          ['Bill amount', 'Paid', 'Due'],
           true,
         ),
       ],
@@ -523,10 +460,62 @@ export async function downloadAllData() {
         'Clients',
         sheet(
           [
-            ['Client', 'Phone', 'Date', 'Type', 'Bill no', 'Bill amount', 'Discount', 'Paid', 'Owes after'],
-            ...clientRows,
+            ['Client', 'Phone', 'Bills', 'Total bill amount', 'Total paid', 'Total due', 'To refund'],
+            ...L.clients.map((c) => {
+              const s = c.bills.reduce(
+                (a, x) => [a[0] + x.amount, a[1] + x.paid, a[2] + x.due, a[3] + x.refund],
+                [0, 0, 0, 0],
+              );
+              return [c.name, c.phone, c.bills.length, ...s.map((v) => Math.round(v * 100) / 100)];
+            }),
           ],
-          ['Bill amount', 'Discount', 'Paid', 'Owes after'],
+          ['Total bill amount', 'Total paid', 'Total due', 'To refund'],
+          true,
+        ),
+      ],
+      [
+        'Client bills',
+        sheet(
+          [
+            ['Client', 'Phone', 'Date', 'Bill no', 'Status', 'Bill amount', 'Discount', 'Paid', 'Due', 'To refund'],
+            ...L.clients.flatMap((c) =>
+              c.bills.map((x) => [
+                c.name,
+                c.phone,
+                showDate(x.date),
+                x.billNo,
+                x.cancelled ? 'Cancelled' : 'Active',
+                x.amount,
+                x.discount,
+                x.paid,
+                x.due,
+                x.refund,
+              ]),
+            ),
+          ],
+          ['Bill amount', 'Discount', 'Paid', 'Due', 'To refund'],
+          true,
+        ),
+      ],
+      [
+        'Sold by manufacturer',
+        sheet(
+          [
+            ['Manufacturer', 'Client', 'Date', 'Bill no', 'Shoe', 'Code', 'Pairs', 'Amount'],
+            ...[...L.sold]
+              .sort((a, b) => a.label.localeCompare(b.label, 'en', { numeric: true }) || a.date.localeCompare(b.date))
+              .map((x) => [
+                x.label,
+                x.bill.client.name,
+                showDate(x.date),
+                x.bill.billNo,
+                [x.line.brand, x.line.colour, x.line.category].filter(Boolean).join(' · '),
+                x.line.code || '',
+                x.pairs,
+                x.amount,
+              ]),
+          ],
+          ['Amount'],
           true,
         ),
       ],

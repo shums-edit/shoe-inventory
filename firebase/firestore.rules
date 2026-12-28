@@ -92,12 +92,25 @@ service cloud.firestore {
     }
 
     // ---- purchases: staff add, only admin edits; deleting moves it to the recycle bin ----
+    // Each purchase keeps what is paid to the manufacturer and what is still due.
+    // Staff can only add payments: paid goes up, due goes down, nothing else changes.
     match /purchases/{id} {
       allow read: if isStaff();
       allow create: if isAdmin() || (isStaff()
         && request.resource.data.by == request.auth.uid
-        && request.resource.data.qty > 0);
-      allow update: if isAdmin();
+        && request.resource.data.qty > 0
+        && request.resource.data.manufacturer is string
+        && request.resource.data.manufacturer.size() > 0
+        && request.resource.data.paid >= 0
+        && request.resource.data.paid <= request.resource.data.amount
+        && request.resource.data.due >= 0);
+      allow update: if isAdmin() || (isStaff()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['payments', 'paid', 'due'])
+        && request.resource.data.payments.size() == resource.data.payments.size() + 1
+        && request.resource.data.paid > resource.data.paid
+        && request.resource.data.paid <= resource.data.amount
+        && request.resource.data.due < resource.data.due
+        && request.resource.data.due >= 0);
       allow delete: if isOwner() || (isStaff()
         && existsAfter(/databases/$(database)/documents/bin/$('p_' + id))
         && !exists(/databases/$(database)/documents/bin/$('p_' + id)));
