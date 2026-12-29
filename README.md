@@ -46,7 +46,8 @@ The app must run from a web address (GitHub Pages or VS Code Live Server). Openi
 | `js/pages/login.js` | Sign-in page. |
 | `js/pages/layout.js` | Top bar, menu, moving between pages, and live updates. |
 | `js/pages/inventory.js` | Inventory page: stock cards, filters and low-stock alert. |
-| `js/pages/purchase/purchase.js` | Purchase page: tabs, and the New purchase form (manufacturer, bill no., paid now). |
+| `js/pages/purchase/purchase.js` | Purchase page: tabs, and the New purchase form (several articles of one manufacturer, bill no., paid now). |
+| `js/pages/purchase/mfr-payments.js` | Payments list of one manufacturer: each payment once with its full amount, bills it covered, Delete (admins). |
 | `js/pages/purchase/purchased.js` | Purchased tab: numbered purchases, newest/oldest first, collapsed rows with paid and due; Edit and Delete. |
 | `js/pages/purchase/mfr-due.js` | Balance due tab: one collapsed row per manufacturer with its unpaid bills. |
 | `js/pages/purchase/mfr-payment.js` | Add payment to a manufacturer (oldest bills cleared first). |

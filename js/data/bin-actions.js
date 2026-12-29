@@ -24,28 +24,41 @@ const stillSold = (l) => {
   return o;
 };
 
-export async function binPurchase(id) {
+// Delete one article, or a whole purchase (all its articles) at once. Each goes to the recycle bin.
+export const binPurchase = (id) => binPurchases([id]);
+
+export async function binPurchases(ids) {
   await tx(async (t) => {
-    const ref = D('purchases', id),
-      pd = await t.get(ref);
-    if (!pd.exists()) stop('This purchase was already deleted.');
-    const p = pd.data(),
-      iRef = D('items', p.itemId),
-      d = (await t.get(iRef)).data(),
-      sizes = { ...d.sizes },
-      binId = 'p_' + id;
-    for (const s in p.sizes) {
-      sizes[s] = (sizes[s] || 0) - p.sizes[s];
-      if (sizes[s] < 0) stop(`Can't delete: some size ${s} pairs from this purchase are already sold.`);
+    const pds = await Promise.all(ids.map((id) => t.get(D('purchases', id))));
+    if (pds.some((x) => !x.exists())) stop('This purchase was already deleted.');
+    const ps = pds.map((x, i) => ({ id: ids[i], ...x.data() })),
+      itemIds = [...new Set(ps.map((p) => p.itemId))],
+      its = await Promise.all(itemIds.map((x) => t.get(D('items', x)))),
+      items = new Map(itemIds.map((x, i) => [x, { ...its[i].data() }]));
+    for (const p of ps) {
+      const d = items.get(p.itemId);
+      d.sizes = { ...d.sizes };
+      for (const s in p.sizes) {
+        d.sizes[s] = (d.sizes[s] || 0) - p.sizes[s];
+        if (d.sizes[s] < 0) stop(`Can't delete: some size ${s} pairs of ${shoe(p)} from this purchase are already sold.`);
+      }
+      d.purchased -= p.qty;
+      d.total -= p.qty;
+      d.lastBin = 'p_' + p.id;
     }
-    t.update(iRef, { sizes, purchased: d.purchased - p.qty, total: d.total - p.qty, lastBin: binId });
-    t.set(D('bin', binId), binEntry('purchase', id, p));
-    t.delete(ref);
-    log(
-      t,
-      'Recycle bin',
-      `Deleted purchase of ${pairs(p.qty)} of ${shoe(p)} (${sizeText(p.sizes)}) at ${rs(p.price)}. Moved to the recycle bin.`,
+    items.forEach((d, x) =>
+      t.update(D('items', x), { sizes: d.sizes, purchased: d.purchased, total: d.total, lastBin: d.lastBin }),
     );
+    for (const p of ps) {
+      const { id, ...data } = p;
+      t.set(D('bin', 'p_' + id), binEntry('purchase', id, data));
+      t.delete(D('purchases', id));
+      log(
+        t,
+        'Recycle bin',
+        `Deleted purchase of ${pairs(p.qty)} of ${shoe(p)} (${sizeText(p.sizes)}) at ${rs(p.price)}. Moved to the recycle bin.`,
+      );
+    }
   });
 }
 

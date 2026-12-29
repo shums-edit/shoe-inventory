@@ -2,7 +2,7 @@
 
 import { getDocs } from '../../firebase/firebase.js';
 import { C } from '../core/database.js';
-import { r2, showDate, showTime, sizeText, stop, today, total } from '../core/helpers.js';
+import { clock, r2, showDate, showTime, sizeText, stop, today, total } from '../core/helpers.js';
 import { S } from '../core/state.js';
 import { groupName, mfrCodeOf } from '../core/manufacturer.js';
 import { billTotals, lineAmount, lineDiscount, miscOf } from '../data/bill-actions.js';
@@ -155,20 +155,24 @@ export async function downloadAllData() {
         'Manufacturer payments',
         sheet(
           [
-            ['Payment date', 'Manufacturer code', 'Manufacturer', "Manufacturer's bill no", 'Purchase date', 'Shoe', 'Amount', 'Paid by', 'Entered by'],
-            ...purchases
-              .flatMap((p) => payOf(p).payments.map((x) => ({ p, x })))
-              .sort((a, b) => a.x.date.localeCompare(b.x.date))
-              .map(({ p, x }) => [
+            ['Payment date', 'Time', 'Manufacturer code', 'Manufacturer', 'Amount', 'Paid by', 'Entered by', 'Bills covered'],
+            ...L.groups
+              .flatMap((g) => g.payments.map((x) => ({ g, x })))
+              .sort((a, b) => a.x.date.localeCompare(b.x.date) || a.x.at - b.x.at)
+              .map(({ g, x }) => [
                 showDate(x.date),
-                mcode(p),
-                groupName(p),
-                p.billNo || '',
-                showDate(p.date),
-                [p.code || p.brand || '', p.colour].filter(Boolean).join(' · '),
+                clock(x.at),
+                g.code,
+                g.name || g.label,
                 x.amount,
                 x.mode,
-                x.byName || '',
+                x.byName,
+                x.bills
+                  .map(
+                    ({ bill, amount }) =>
+                      `${bill.billNo || bill.purchases.map((p) => p.code || p.brand || p.colour).join(', ')} (${showDate(bill.date)}): ${amount}`,
+                  )
+                  .join('; '),
               ]),
           ],
           ['Amount'],

@@ -21,7 +21,7 @@ import { CATEGORIES, S, catSizes, liveItems, orderSizes } from '../../core/state
 import { askName } from './create-name.js';
 import { readSizes, sizeInputs } from '../../components/size-boxes.js';
 import { busy, toast } from '../../components/messages.js';
-import { savePurchase } from '../../data/purchase-actions.js';
+import { savePurchases } from '../../data/purchase-actions.js';
 import { go } from '../layout.js';
 import { segs, wireSegs } from '../../components/tabs.js';
 import { mfrByCode, mfrCodeOf, validCode } from '../../core/manufacturer.js';
@@ -48,21 +48,25 @@ export function purchaseView(m) {
 }
 
 function purchaseForm(box) {
-  buy = { ref: D('purchases'), category: '', brand: '', newBrand: false, colour: '', vals: {} };
+  // cart: articles already added to this purchase. They all share the manufacturer, bill no., date and note.
+  buy = { refs: [], cart: [], category: '', brand: '', newBrand: false, colour: '', vals: {} };
   box.innerHTML = `<form class="panel buy-panel" id="buyForm" novalidate>
     <div class="f" style="margin-bottom:14px"><span>Category</span><div class="seg cat-pick" id="bCat" style="margin:0">${CATEGORIES.map((c) => `<button type="button" data-cat="${c}" aria-pressed="false">${c}</button>`).join('')}</div></div>
     <div class="grid"><div class="f"><span>Brand <i>(optional)</i></span><div id="bBrand" data-label="Brand"></div></div>
     <div class="f"><span>Colour</span><div id="bColour" data-label="Colour"></div></div>
     <label class="f"><span>Code <i>(optional, like 111-429)</i></span><input name="code" maxlength="30" list="codes" autocomplete="off" placeholder="111-429"><datalist id="codes"></datalist></label>
     <label class="f"><span>Manufacturer name</span><input name="mfr" maxlength="60" list="mfrs" autocomplete="off"><datalist id="mfrs"></datalist><small class="small muted" id="mfrNote" style="display:block;margin-top:3px"></small></label>
-    <label class="f"><span>Manufacturer's bill no. <i>(optional)</i></span><input name="billNo" maxlength="30" autocomplete="off" placeholder="Number on the manufacturer's bill"></label>
+    <label class="f" data-shared><span>Manufacturer's bill no. <i>(optional)</i></span><input name="billNo" maxlength="30" autocomplete="off" placeholder="Number on the manufacturer's bill"></label>
     <label class="f"><span>Price per pair (₹)</span><input name="price" data-money inputmode="decimal" autocomplete="off"></label>
     <label class="f"><span>Selling price per pair (₹) <i>(optional)</i></span><input name="sell" data-money inputmode="decimal" autocomplete="off"></label>
-    <label class="f"><span>Purchase date</span><input name="date" type="date" value="${today()}" max="${today()}"></label>
-    <label class="f"><span>Bought from or note <i>(optional)</i></span><input name="note" maxlength="100" placeholder="For example: own factory"></label></div>
+    <label class="f" data-shared><span>Purchase date</span><input name="date" type="date" value="${today()}" max="${today()}"></label>
+    <label class="f" data-shared><span>Bought from or note <i>(optional)</i></span><input name="note" maxlength="100" placeholder="For example: own factory"></label></div>
+    <p class="small muted" id="bSharedSum" hidden style="margin-top:8px"></p>
     <p class="small muted" style="margin-top:8px">Enter a brand or a code (or both), so each shoe can be told apart.</p>
     <div class="row" style="margin:16px 0 6px"><b>Pairs in each size</b><span class="small muted" id="catNote"></span></div><div class="ladder" id="bSizes"></div>
-    <p id="codeHint" class="small muted" style="margin-top:8px"></p><div class="sum" style="margin:14px 0"><span>Total pairs</span><b class="right num" id="bQty">0</b><span>Total amount</span><b class="right num big" id="bAmt">₹0</b></div>
+    <p id="codeHint" class="small muted" style="margin-top:8px"></p>
+    <button type="button" class="btn wide" id="bAdd" style="margin-top:12px">+ Add another article</button>
+    <div id="bCart" style="margin-top:14px"></div><div class="sum" style="margin:14px 0"><span>Total pairs</span><b class="right num" id="bQty">0</b><span>Total amount</span><b class="right num big" id="bAmt">₹0</b></div>
     <div class="grid"><label class="f"><span>Paid now (₹) <i>(leave empty if not paid)</i></span><input name="paidNow" data-money inputmode="decimal" autocomplete="off"><button type="button" class="link small" id="payFull" style="margin-top:4px">Paid in full</button></label>
     <label class="f"><span>Paid by</span><select name="payMode"><option>Cash</option><option>UPI</option><option>Bank</option><option>Cheque</option></select></label></div>
     <div class="sum" style="margin:10px 0 14px"><span>Due to the manufacturer</span><b class="right num" id="bDue">₹0</b></div>
@@ -135,7 +139,7 @@ function purchaseForm(box) {
         : [],
       named = codes.filter(Boolean);
     $('#codes').innerHTML = named.map((c) => `<option value="${esc(c)}">`).join('');
-    if (fresh) f.code.value = codes.length === 1 ? codes[0] : '';
+    if (fresh) f.code.value = codes.length === 1 ? codes[0] : buy.mfrCode ? buy.mfrCode + '-' : '';
     lockMfr();
     purchaseStockChanged();
   };
@@ -146,7 +150,11 @@ function purchaseForm(box) {
   const lockMfr = () => {
     const code = mfrCodeOf(f.code.value),
       saved = mfrByCode(code);
-    if (saved?.name) {
+    if (buy.cart.length) {
+      f.mfr.value = buy.mfrName;
+      f.mfr.disabled = true;
+      $('#mfrNote').textContent = `Same manufacturer for every article of this purchase${buy.mfrCode ? ` (code ${buy.mfrCode})` : ''}`;
+    } else if (saved?.name) {
       f.mfr.value = saved.name;
       f.mfr.disabled = true;
       $('#mfrNote').textContent = `Saved for manufacturer code ${saved.code}`;
@@ -169,24 +177,30 @@ function purchaseForm(box) {
         drawBuySizes();
       }),
   );
-  f.oninput = buyTotals;
+  f.oninput = () => {
+    $('#bErr').textContent = '';
+    buyTotals();
+  };
   $('#payFull').onclick = () => {
-    f.paidNow.value = r2(total(readSizes($('#bSizes'))) * (+f.price.value || 0)) || '';
+    f.paidNow.value = purchaseTotal().amount || '';
     buyTotals();
   };
   drawBuySizes();
-  f.onsubmit = (e) => {
-    e.preventDefault();
-    const err = $('#bErr'),
-      sizes = readSizes($('#bSizes')),
+  // The article being typed: null when nothing is entered yet (allowed once an article is added).
+  const blank = () =>
+    !buy.category &&
+    !buy.brand &&
+    !buy.colour &&
+    !total(readSizes($('#bSizes'))) &&
+    !+f.price.value &&
+    (!clean(f.code.value) || clean(f.code.value) === (buy.mfrCode ? buy.mfrCode + '-' : ''));
+  const readArticle = () => {
+    const sizes = readSizes($('#bSizes')),
       price = r2(+f.price.value || 0),
-      sell = r2(+f.sell.value || 0),
-      mfr = clean(f.mfr.value),
       code = clean(f.code.value),
-      billNo = clean(f.billNo.value),
-      amount = r2(total(sizes) * price),
-      paidNow = r2(+f.paidNow.value || 0);
-    err.textContent = !buy.category
+      mfr = clean(f.mfr.value),
+      id = itemId(buy.category, buy.brand, code, buy.colour);
+    const err = !buy.category
       ? 'Choose Ladies, Gents or Kids.'
       : !buy.brand && !key(code)
         ? 'Enter a brand or a code, so this shoe can be told apart.'
@@ -194,41 +208,131 @@ function purchaseForm(box) {
           ? 'Pick a colour, or create a new one.'
           : code && !validCode(code)
             ? 'Enter a valid code with a hyphen, like 111-429 or SD-12.'
-            : !mfr
-              ? 'Enter the manufacturer name.'
-              : !plain(code + f.note.value + mfr + billNo)
-              ? 'Use English letters in the code, manufacturer, bill no. and note.'
-              : !(price > 0)
-                ? 'Enter the price per pair.'
-                : !f.date.value
-                  ? 'Enter the purchase date.'
-                  : f.date.value > today()
-                    ? "The purchase date can't be in the future."
+            : buy.cart.length && mfrCodeOf(code) !== buy.mfrCode
+              ? buy.mfrCode
+                ? `Every article of this purchase must have a code starting with ${buy.mfrCode}-. Save this purchase first, then start a new one for another manufacturer.`
+                : 'This purchase is for a manufacturer without a code. Save it first, then start a new one for another manufacturer.'
+              : !mfr
+                ? 'Enter the manufacturer name.'
+                : !plain(code + mfr)
+                  ? 'Use English letters in the code and manufacturer.'
+                  : !(price > 0)
+                    ? 'Enter the price per pair.'
                     : !total(sizes)
                       ? 'Enter the pairs for at least one size.'
-                      : paidNow < 0 || paidNow > amount
-                        ? `Paid now can't be more than the total amount, ${rs(amount)}.`
+                      : buy.cart.some((l) => l.id === id)
+                        ? 'This article is already added to this purchase. Remove it below and add it again to change it.'
                         : '';
-    if (err.textContent) return;
-    busy($('.go', f), async () => {
-      await savePurchase(buy.ref, {
+    return {
+      err,
+      line: {
+        id,
         category: buy.category,
         brand: buy.brand,
         newBrand: buy.newBrand,
         colour: buy.colour,
         code,
-        mfrCode: mfrCodeOf(code),
-        manufacturer: mfr,
-        sellPrice: sell,
-        billNo,
-        paidNow,
-        payMode: f.payMode.value,
+        sellPrice: r2(+f.sell.value || 0),
         price,
+        sizes,
+      },
+      mfr,
+    };
+  };
+  const sharedErr = () =>
+    !plain(f.note.value + f.billNo.value)
+      ? 'Use English letters in the bill no. and note.'
+      : !f.date.value
+        ? 'Enter the purchase date.'
+        : f.date.value > today()
+          ? "The purchase date can't be in the future."
+          : '';
+  // Clear the article boxes for the next article; the code starts with the manufacturer code.
+  const nextArticle = () => {
+    buy.category = buy.brand = buy.colour = '';
+    buy.newBrand = false;
+    buy.vals = {};
+    bc.set('');
+    cc.set('');
+    $$('#bCat [data-cat]').forEach((x) => x.setAttribute('aria-pressed', 'false'));
+    f.code.value = buy.mfrCode ? buy.mfrCode + '-' : '';
+    f.price.value = '';
+    f.sell.value = '';
+    lockMfr();
+    drawBuySizes();
+  };
+  const drawCart = () => {
+    const has = buy.cart.length > 0;
+    $$('[data-shared]', f).forEach((x) => (x.hidden = has));
+    $('#bSharedSum').hidden = !has;
+    $('#bSharedSum').textContent = has
+      ? `Bill no. ${clean(f.billNo.value) || 'none'} · ${f.date.value ? new Date(f.date.value + 'T00:00').toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) : ''}${clean(f.note.value) ? ' · ' + clean(f.note.value) : ''}. These are the same for every article of this purchase.`
+      : '';
+    $('#bCart').innerHTML = has
+      ? `<b>Articles in this purchase</b><div class="table-wrap" style="margin-top:6px"><table class="bill-table ledger-table"><thead><tr><th class="sn">#</th><th>Article</th><th class="right">Pairs</th><th class="right">Price</th><th class="right">Amount</th><th></th></tr></thead><tbody>${buy.cart
+          .map(
+            (l, i) =>
+              `<tr><td class="sn num">${i + 1}</td><td>${esc([l.brand, l.code, l.colour, l.category].filter(Boolean).join(' · '))}</td><td class="right num">${total(l.sizes)}</td><td class="right num">${rs(l.price)}</td><td class="right num">${rs(r2(total(l.sizes) * l.price))}</td><td class="right"><button type="button" class="btn sm danger" data-rm="${i}">Remove</button></td></tr>`,
+          )
+          .join('')}</tbody></table></div><p class="small muted" style="margin-top:6px">Fill in the next article above, or press Save purchase.</p>`
+      : '';
+    $$('[data-rm]', f).forEach(
+      (b) =>
+        (b.onclick = () => {
+          buy.cart.splice(+b.dataset.rm, 1);
+          if (!buy.cart.length) {
+            buy.mfrCode = '';
+            buy.mfrName = '';
+          }
+          lockMfr();
+          drawCart();
+          buyTotals();
+        }),
+    );
+  };
+  $('#bAdd').onclick = () => {
+    const err = $('#bErr'),
+      a = readArticle();
+    err.textContent = a.err || (buy.cart.length ? '' : sharedErr());
+    if (err.textContent) return;
+    if (!buy.cart.length) {
+      buy.mfrCode = mfrCodeOf(a.line.code);
+      buy.mfrName = a.mfr;
+    }
+    buy.cart.push(a.line);
+    drawCart();
+    nextArticle();
+    toast(`Article ${buy.cart.length} added. Fill in the next one.`);
+  };
+  f.onsubmit = (e) => {
+    e.preventDefault();
+    const err = $('#bErr'),
+      skip = buy.cart.length && blank(),
+      a = skip ? null : readArticle();
+    err.textContent = (a && a.err) || sharedErr();
+    if (err.textContent) return;
+    const lines = a ? [...buy.cart, a.line] : [...buy.cart],
+      amount = r2(lines.reduce((x, l) => x + total(l.sizes) * l.price, 0)),
+      paidNow = r2(+f.paidNow.value || 0);
+    if (paidNow < 0 || paidNow > amount) {
+      err.textContent = `Paid now can't be more than the total amount, ${rs(amount)}.`;
+      return;
+    }
+    const code0 = lines[0].code,
+      mfr = buy.cart.length ? buy.mfrName : a.mfr,
+      qty = lines.reduce((x, l) => x + total(l.sizes), 0);
+    while (buy.refs.length < lines.length) buy.refs.push(D('purchases'));
+    busy($('.go', f), async () => {
+      await savePurchases(buy.refs.slice(0, lines.length), lines, {
+        mfrCode: mfrCodeOf(code0),
+        manufacturer: mfr,
+        billNo: clean(f.billNo.value),
         date: f.date.value,
         note: clean(f.note.value),
-        sizes,
+        paidNow,
+        payMode: f.payMode.value,
       });
-      toast(`Added ${pairs(total(sizes))} to the inventory`);
+      toast(`Added ${pairs(qty)} to the inventory${lines.length > 1 ? ` (${lines.length} articles)` : ''}`);
       if (S.view === 'purchase') go('purchase', 'new');
     });
   };
@@ -284,11 +388,19 @@ export function purchaseStockChanged() {
       : '';
 }
 
+// Totals of the whole purchase: the articles already added plus the one being typed.
+export function purchaseTotal() {
+  const f = $('#buyForm'),
+    q = total(readSizes($('#bSizes'))),
+    cartQty = (buy?.cart || []).reduce((a, l) => a + total(l.sizes), 0),
+    cartAmt = (buy?.cart || []).reduce((a, l) => a + total(l.sizes) * l.price, 0);
+  return { qty: q + cartQty, amount: r2(cartAmt + q * (+f.price.value || 0)) };
+}
+
 export function buyTotals() {
   const f = $('#buyForm'),
-    q = total(readSizes($('#bSizes')));
-  $('#bQty').textContent = nf.format(q);
-  const amt = r2(q * (+f.price.value || 0));
-  $('#bAmt').textContent = rs(amt);
-  $('#bDue').textContent = rs(Math.max(0, r2(amt - (+f.paidNow.value || 0))));
+    t = purchaseTotal();
+  $('#bQty').textContent = nf.format(t.qty);
+  $('#bAmt').textContent = rs(t.amount);
+  $('#bDue').textContent = rs(Math.max(0, r2(t.amount - (+f.paidNow.value || 0))));
 }

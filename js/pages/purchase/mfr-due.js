@@ -11,6 +11,7 @@ import { moneyTable, wireRows } from '../../components/money-table.js';
 import { mfrBillDlg } from '../ledger/mfr-bill.js';
 import { mfrPayDlg } from './mfr-payment.js';
 import { wireAccordion } from '../../components/accordion.js';
+import { mfrPaymentsHtml, wirePayments } from './mfr-payments.js';
 
 let openKey = '';
 
@@ -37,7 +38,8 @@ export function mfrDueList(box) {
               const bills = g.bills.filter((b) => b.due > 0);
               return `<details class="acc" data-key="${esc(g.key)}" data-g="${gi}" ${g.key === openKey ? 'open' : ''}><summary><b>${esc(g.label)}</b><b class="num">${rs(g.due)} to pay</b><span class="small muted full">${bills.length} ${bills.length === 1 ? 'bill' : 'bills'} due</span></summary><div class="acc-body">
               ${moneyTable(bills.map((b) => ({ date: b.date, at: b.at, billNo: b.billNo, note: b.billNo ? '' : esc(b.purchases.map((p) => p.code || p.brand || p.colour).join(', ')), amount: b.amount, paid: b.paid, due: b.due })))}
-              <button class="btn go" data-pay="${gi}" style="margin-top:10px">Add payment</button></div></details>`;
+              ${mfrPaymentsHtml(g.payments)}
+              <button class="btn go" data-pay="${gi}" style="margin-top:12px">Add payment</button></div></details>`;
             })
             .join('') +
           '</div>';
@@ -46,6 +48,7 @@ export function mfrDueList(box) {
           const g = groups[+sec.dataset.g],
             bills = g.bills.filter((b) => b.due > 0);
           wireRows(sec, (i) => mfrBillDlg(g, bills[i]));
+          wirePayments(sec, g.payments);
         });
         $$('[data-pay]', box).forEach((b) => (b.onclick = () => mfrPayDlg(groups[+b.dataset.pay])));
       },

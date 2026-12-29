@@ -141,7 +141,7 @@ export const groupsIn = (L, from, to) =>
   L.groups
     .map((g) => {
       const bills = g.bills.filter((b) => inRange(b.date, from, to));
-      return { ...g, bills, ...sumUp(bills) };
+      return { ...g, bills, payments: g.payments.filter((x) => inRange(x.date, from, to)), ...sumUp(bills) };
     })
     .filter((g) => g.bills.length);
 

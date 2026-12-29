@@ -417,3 +417,14 @@ details.acc > summary .full {
   gap: 8px;
   flex-wrap: wrap;
 }
+
+/* Articles inside one purchase (Purchased tab) */
+.arts {
+  display: grid;
+  gap: 8px;
+}
+.arts .li.art {
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+  background: #fafbfd;
+}

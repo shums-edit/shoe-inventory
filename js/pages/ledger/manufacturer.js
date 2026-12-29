@@ -4,6 +4,7 @@ import { openDlg } from '../../components/dialog.js';
 import { esc, rs } from '../../core/helpers.js';
 import { moneyTable, wireRows } from '../../components/money-table.js';
 import { mfrBillDlg } from './mfr-bill.js';
+import { mfrPaymentsHtml, wirePayments } from '../purchase/mfr-payments.js';
 
 export function manufacturerDlg(g, rangeText) {
   const row = (a, b) => `<span>${a}</span><b class="right num">${b}</b>`;
@@ -21,7 +22,10 @@ export function manufacturerDlg(g, rangeText) {
         paid: b.paid,
         due: b.due,
       })),
-    )}`,
-    (d) => wireRows(d, (i) => mfrBillDlg(g, g.bills[i])),
+    )}${mfrPaymentsHtml(g.payments)}`,
+    (d) => {
+      wireRows(d, (i) => mfrBillDlg(g, g.bills[i]));
+      wirePayments(d, g.payments);
+    },
   );
 }

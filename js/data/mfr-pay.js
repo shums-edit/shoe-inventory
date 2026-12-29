@@ -38,7 +38,8 @@ export function allocate(list, amount) {
   return out;
 }
 
-const billKey = (p) => (key(p.billNo) ? 'b:' + key(p.billNo) : 'p:' + p.id);
+// One bill = the same manufacturer's bill no., or else the articles saved together in one purchase.
+const billKey = (p) => (key(p.billNo) ? 'b:' + key(p.billNo) : p.entry ? 'e:' + p.entry : 'p:' + p.id);
 
 // Purchases → manufacturers → bills. Each bill: date, bill no., amount, paid, due, payments, purchases.
 export function mfrGroups(purchases) {
@@ -92,9 +93,24 @@ export function mfrGroups(purchases) {
   return [...groups.values()]
     .map((g) => {
       const bills = [...g.bills.values()].sort((a, b) => String(a.date || '').localeCompare(String(b.date || '')));
+      // Every payment to this manufacturer once, with its full amount and the bills it covered.
+      const pays = new Map();
+      bills.forEach((b) =>
+        b.payments.forEach((x, i) => {
+          const k = x.pid || b.key + '#' + i;
+          if (!pays.has(k))
+            pays.set(k, { pid: x.pid || '', amount: 0, mode: x.mode, date: x.date, at: x.at || 0, byName: x.byName || '', bills: new Map() });
+          const y = pays.get(k);
+          y.amount = r2(y.amount + x.amount);
+          y.bills.set(b.key, { bill: b, amount: r2((y.bills.get(b.key)?.amount || 0) + x.amount) });
+        }),
+      );
       // One payment split over several items of the same bill shows as one line.
       bills.forEach((b) => (b.payments = mergePayments(b.payments)));
-      return { ...g, bills };
+      const payments = [...pays.values()]
+        .map((y) => ({ ...y, bills: [...y.bills.values()] }))
+        .sort((a, b) => String(a.date || '').localeCompare(String(b.date || '')) || a.at - b.at);
+      return { ...g, bills, payments };
     })
     .sort(
       (a, b) =>
